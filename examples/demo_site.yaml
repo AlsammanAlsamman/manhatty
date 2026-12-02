@@ -1,0 +1,11 @@
+site: demo_site
+title: "manhatty demo site (synthetic data)"
+build: hg19
+tracks:
+  - {name: "ATAC peaks", file: demo_atac.tsv, color: "#7b8693"}
+datasets:
+  - {id: meta, label: "Meta-analysis (synthetic)", description: "two populations, five loci", sumstats: demo_meta.tsv.gz, loci: demo_loci.tsv,
+     known: demo_known.tsv, ld: demo_ld.tsv, info_columns: [OR], table_columns: [OR], flag_label: "New",
+     stats: [[25000, cases], [400000, controls]], tags: [demo],
+     tracks: [{name: "Credible set", file: demo_credible.tsv, color: "#7b4fb3"}]}
+  - {id: part, label: "One ancestry (synthetic)", sumstats: demo_part.tsv.gz, tags: [demo]}

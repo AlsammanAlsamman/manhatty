@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manhatty Interactive Manhattan</title>
+<style>
+:root{--bg:#f7f8fa;--card:#ffffff;--ink:#1c2430;--ink2:#56606e;--muted:#8a93a0;--line:#d5dae1;--grid:#eceff3;
+ --c1:#8c96a3;--c2:#bcc3cc;--known:#2a78d6;--novel:#d9690a;--gws:#d03b3b;--sug:#9aa3ad;--band:rgba(28,36,48,.05);--chip:#eef1f5;--sel:rgba(42,120,214,.12)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12161c;--card:#1b2129;--ink:#e6eaf0;--ink2:#a9b2be;--muted:#7d8794;--line:#333c48;
+ --grid:#242b35;--c1:#6f7a87;--c2:#4a525d;--known:#4f8fdc;--novel:#d8782c;--gws:#f07070;--sug:#5c6573;--band:rgba(230,234,240,.05);--chip:#242c36;--sel:rgba(79,143,220,.18)}}
+:root[data-theme="dark"]{--bg:#12161c;--card:#1b2129;--ink:#e6eaf0;--ink2:#a9b2be;--muted:#7d8794;--line:#333c48;
+ --grid:#242b35;--c1:#6f7a87;--c2:#4a525d;--known:#4f8fdc;--novel:#d8782c;--gws:#f07070;--sug:#5c6573;--band:rgba(230,234,240,.05);--chip:#242c36;--sel:rgba(79,143,220,.18)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{padding:14px 20px 4px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:baseline}
+h1{margin:0;font-size:18px;font-weight:650}
+.muted{color:var(--muted);font-size:12px}
+.bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:6px 20px}
+select,input,button{font:inherit;font-size:13px;padding:4px 9px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:7px}
+button{cursor:pointer}button:hover{border-color:var(--known)}
+.stats{display:flex;gap:8px;flex-wrap:wrap}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:9px;padding:4px 11px;font-size:12px;color:var(--ink2)}
+.tile b{color:var(--ink);font-size:15px;margin-right:4px}
+.legend{display:flex;gap:14px;align-items:center;font-size:12px;color:var(--ink2);flex-wrap:wrap}
+.legend span{display:inline-flex;gap:6px;align-items:center}
+.sw{width:11px;height:11px;display:inline-block}
+.wrap{margin:4px 20px 0;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 8px 6px;position:relative}
+canvas{display:block;width:100%}
+#main{height:440px;cursor:grab}#main.drag{cursor:grabbing}
+#ov{height:34px;cursor:pointer;margin-top:4px}
+#gt{height:0}
+.hint{font-size:11.5px;color:var(--muted);padding:2px 20px 0}
+#tip{position:fixed;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:12px;
+ box-shadow:0 4px 14px rgba(0,0,0,.15);display:none;z-index:9;max-width:340px}
+#tip b{font-weight:650}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px;margin:12px 20px 30px}
+@media (max-width:900px){.grid2{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-width:0}
+.card h2{font-size:14px;margin:0 0 8px}
+.tbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+.chip{border:1px solid var(--line);background:var(--chip);border-radius:99px;padding:2px 10px;font-size:12px;cursor:pointer;color:var(--ink2)}
+.chip.on{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.tw{max-height:430px;overflow:auto}
+table{border-collapse:collapse;width:100%;font-size:12.5px}
+th{position:sticky;top:0;background:var(--card);text-align:left;font-weight:600;color:var(--ink2);border-bottom:1px solid var(--line);padding:5px 6px;cursor:pointer;white-space:nowrap}
+td{padding:4px 6px;border-bottom:1px solid var(--grid);white-space:nowrap}
+tr:hover td{background:var(--sel);cursor:pointer}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.mono{font-family:ui-monospace,Consolas,monospace;font-size:12px}
+.tag{display:inline-block;border-radius:99px;padding:0 8px;font-size:11px;font-weight:600;border:1.5px solid}
+.tag.known{border-color:var(--known);color:var(--ink)}.tag.novel{border-color:var(--novel);color:var(--ink)}
+.tag.new{border-color:var(--muted);color:var(--ink2);font-weight:500}
+#det dl{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;margin:0;font-size:12.5px}
+#det dt{color:var(--muted)}#det dd{margin:0;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<header><h1 id="ttl">Interactive Manhattan plot</h1><span class="muted" id="upd"></span></header>
+<div class="bar">
+ <label id="dsl">Dataset <select id="ds"></select></label>
+ <div class="stats" id="stats"></div>
+</div>
+<div class="bar">
+ <input id="q" placeholder="Gene, chr:pos or chr:start-end" size="26" autocomplete="off"><button id="go">Go</button>
+ <button id="genome">Whole genome</button><button id="back">Back</button>
+ <label class="muted"><input type="checkbox" id="lab"> label known loci too</label>
+ <div class="legend"><span><i class="sw" style="background:var(--known);border-radius:50%"></i>known locus (●)</span>
+  <span><i class="sw" style="background:var(--novel);transform:rotate(45deg) scale(.8)"></i>novel locus (◆)</span>
+  <span><i class="sw" style="background:var(--gws);height:2px"></i><span id="gwsl">P = 5×10⁻⁸</span></span>
+  <span><i class="sw" style="border-top:2px dashed var(--sug);height:0"></i>P = 10⁻⁵</span>
+  <button id="theme" title="Switch light / dark">◐</button></div>
+</div>
+<div class="wrap"><canvas id="main"></canvas><canvas id="gt"></canvas><canvas id="ov"></canvas></div>
+<div class="hint">Scroll to zoom · drag to move · Shift + drag to select a region · double-click for the whole genome · click a chromosome name, a locus band or a lead
+ marker · the y axis is linear to 20, compressed above (−log₁₀P).</div>
+<div class="grid2">
+ <div class="card"><h2 id="lt">Loci</h2>
+  <div class="tbar" id="filt"></div>
+  <div class="tw"><table id="tab"></table></div></div>
+ <div class="card" id="det"><h2>Locus</h2><p class="muted">Click a locus in the plot or the table.</p></div>
+</div>
+<div id="tip"></div>
+<script>
+const D=/*DATA*/null;
+const $=id=>document.getElementById(id);
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+let C={};function colors(){['--c1','--c2','--known','--novel','--gws','--sug','--ink','--ink2','--muted','--line','--grid','--band','--sel','--card'].forEach(k=>C[k.slice(2)]=css(k))}
+// ---------- genome coordinates
+const CH=[];{const s=new Set();D.datasets.forEach(d=>Object.keys(d.pts).forEach(c=>s.add(c)));const o=c=>isNaN(+c)?({X:23,Y:24,MT:25,M:25}[c]||26):+c;CH.push(...[...s].sort((a,b)=>o(a)-o(b)))}
+const LEN={};CH.forEach(c=>{let m=0;D.datasets.forEach(d=>{const p=d.pts[c];if(p&&p.pos.length)m=Math.max(m,p.pos[p.pos.length-1])});(D.genes[c]||[]).forEach(g=>m=Math.max(m,g[1]));LEN[c]=m+1e6});
+const GAP=8e6,OFF={};let tot=0;CH.forEach(c=>{OFF[c]=tot;tot+=LEN[c]+GAP});tot-=GAP;
+const gx=(c,p)=>OFF[c]+p;
+function toChr(g){for(let i=CH.length-1;i>=0;i--)if(g>=OFF[CH[i]])return [CH[i],Math.round(g-OFF[CH[i]])];return ['1',0]}
+// ---------- y transform: linear to 20, log-compressed above
+const fy=v=>v<=20?v:20+12*Math.log10(1+(v-20)/8);
+const YT=[0,5,10,15,20,30,50,100,200,300];
+// ---------- state
+let ds=null,view=[0,tot],hist=[],sel=null,LF='all',LQ='',sortK='pos',sortD=1;
+const fmtP=p=>p==null||isNaN(p)?'–':(p<1e-3?p.toExponential(1).replace('e','×10^').replace(/\^(-?)(\d+)/,(m,s,d)=>'⁻'.repeat(s?1:0)+[...d].map(x=>'⁰¹²³⁴⁵⁶⁷⁸⁹'[x]).join('')):p.toPrecision(2));
+const fmtN=n=>n==null?'–':n.toLocaleString();
+const fmtV=(k,v)=>typeof v==='number'?(/(^|[^a-z])p($|[^a-z])|p-?value/i.test(k)&&v<1?fmtP(v):(Math.abs(v)>=1e4?fmtN(v):String(+v.toPrecision(4)))):String(v);
+const fmtBp=b=>b>=1e6?(b/1e6).toFixed(b>=1e7?1:2)+' Mb':b>=1e3?(b/1e3).toFixed(0)+' kb':b+' bp';
+// ---------- canvases
+const cv=$('main'),ov=$('ov'),gt=$('gt'),tip=$('tip');
+let W=0,H=0,DPR=1;const M={l:52,r:14,t:18,b:30};
+function size(){DPR=window.devicePixelRatio||1;W=cv.clientWidth;H=cv.clientHeight;[cv,ov,gt].forEach(c=>{c.width=c.clientWidth*DPR;c.height=c.clientHeight*DPR})}
+const X=g=>M.l+(g-view[0])/(view[1]-view[0])*(W-M.l-M.r);
+const Xi=px=>view[0]+(px-M.l)/(W-M.l-M.r)*(view[1]-view[0]);
+let ymax=10,hits=[],bands=[],leadHits=[],chrHits=[];
+const Y=v=>H-M.b-fy(v)/ymax*(H-M.b-M.t);
+function visibleChrs(){return CH.filter(c=>OFF[c]+LEN[c]>=view[0]&&OFF[c]<=view[1])}
+function bsearch(a,x){let lo=0,hi=a.length;while(lo<hi){const m=(lo+hi)>>1;if(a[m]<x)lo=m+1;else hi=m}return lo}
+function draw(){
+ colors();const x=cv.getContext('2d');x.setTransform(DPR,0,0,DPR,0,0);x.clearRect(0,0,W,H);
+ const vc=visibleChrs();let mx=8;
+ vc.forEach(c=>{const p=ds.pts[c];if(!p)return;const a=bsearch(p.pos,view[0]-OFF[c]),b=bsearch(p.pos,view[1]-OFF[c]+1);for(let i=a;i<b;i++)if(p.m[i]>mx*100)mx=p.m[i]/100});
+ ds.loci.forEach(l=>{if(gx(l.chr,l.pos)>=view[0]&&gx(l.chr,l.pos)<=view[1])mx=Math.max(mx,-Math.log10(l.p))});
+ ymax=fy(mx)*1.12;
+ // chromosome shading + labels
+ chrHits=[];x.font='11px system-ui';x.textAlign='center';
+ vc.forEach((c,i)=>{const a=Math.max(M.l,X(OFF[c])),b=Math.min(W-M.r,X(OFF[c]+LEN[c]));if(CH.indexOf(c)%2===0){x.fillStyle=C.band;x.fillRect(a,M.t,b-a,H-M.b-M.t)}
+  if(b-a>14){x.fillStyle=C.ink2;x.fillText(view[1]-view[0]>3e8?c:'chr'+c,(a+b)/2,H-M.b+14)}chrHits.push([a,b,c])});
+ // y grid
+ x.textAlign='right';x.strokeStyle=C.grid;x.lineWidth=1;x.fillStyle=C.muted;
+ YT.forEach(t=>{if(fy(t)>ymax)return;const y=Y(t);x.beginPath();x.moveTo(M.l,y);x.lineTo(W-M.r,y);x.stroke();x.fillText(t,M.l-6,y+4)});
+ x.save();x.translate(13,(H-M.b+M.t)/2);x.rotate(-Math.PI/2);x.textAlign='center';x.fillStyle=C.ink2;x.fillText('−log₁₀ P',0,0);x.restore();
+ // bp axis when zoomed
+ const span=view[1]-view[0];
+ if(span<3e8&&vc.length===1){const c=vc[0],step=[1e3,2e3,5e3,1e4,2e4,5e4,1e5,2e5,5e5,1e6,2e6,5e6,1e7,2e7,5e7].find(s=>span/s<9)||1e8;
+  x.textAlign='center';x.fillStyle=C.muted;for(let p=Math.ceil((view[0]-OFF[c])/step)*step;p<=view[1]-OFF[c];p+=step){const px=X(OFF[c]+p);if(px<M.l||px>W-M.r)continue;
+   x.fillRect(px,H-M.b,1,4);x.fillText(fmtBp(p),px,H-M.b+26)}}
+ // locus bands
+ bands=[];ds.loci.forEach(l=>{const a=X(gx(l.chr,l.s)),b=X(gx(l.chr,l.e));if(b<M.l||a>W-M.r)return;const w=Math.max(b-a,2);
+  x.fillStyle=l.status==='novel'?C.novel:C.known;x.globalAlpha=sel===l?.22:.10;x.fillRect(a,M.t,w,H-M.b-M.t);x.globalAlpha=1;bands.push([a,a+w,l])});
+ // points
+ hits=[];const cell=new Map();
+ vc.forEach(c=>{const p=ds.pts[c];if(!p)return;const a=bsearch(p.pos,view[0]-OFF[c]),b=bsearch(p.pos,view[1]-OFF[c]+1);
+  const base=CH.indexOf(c)%2?C.c2:C.c1;const r=span<5e6?2.6:1.6;
+  const ll=ds.loci.filter(l=>l.chr===c);
+  for(let i=a;i<b;i++){const v=p.m[i]/100,px=X(OFF[c]+p.pos[i]),py=Y(v);let col=base;
+   for(const l of ll)if(p.pos[i]>=l.s&&p.pos[i]<=l.e&&v>=5){col=l.status==='novel'?C.novel:C.known;break}
+   x.fillStyle=col;x.fillRect(px-r/2,py-r/2,r,r);
+   const k=((px/6)|0)+','+((py/6)|0);if(!cell.has(k))cell.set(k,[]);cell.get(k).push([px,py,c,i])}});
+ hits=cell;
+ // thresholds
+ [[-Math.log10(D.gws||5e-8),C.gws,[]],[-Math.log10(D.suggestive||1e-5),C.sug,[4,4]]].forEach(([v,col,d])=>{if(fy(v)>ymax)return;x.strokeStyle=col;x.setLineDash(d);x.lineWidth=1.2;x.beginPath();x.moveTo(M.l,Y(v));x.lineTo(W-M.r,Y(v));x.stroke();x.setLineDash([])});
+ // lead markers + labels
+ leadHits=[];const lab=$('lab').checked,zoomed=span<1.5e8;x.font='11px system-ui';x.textAlign='left';
+ const placed=[];
+ ds.loci.slice().sort((a,b)=>a.p-b.p).forEach(l=>{const g=gx(l.chr,l.pos);if(g<view[0]||g>view[1])return;const px=X(g),py=Y(-Math.log10(l.p));
+  const nov=l.status==='novel';x.fillStyle=nov?C.novel:C.known;x.strokeStyle=C.card;x.lineWidth=2;const s=sel===l?7:5;
+  x.beginPath();if(nov){x.moveTo(px,py-s-1);x.lineTo(px+s+1,py);x.lineTo(px,py+s+1);x.lineTo(px-s-1,py);x.closePath()}else x.arc(px,py,s,0,7);x.fill();x.stroke();
+  leadHits.push([px,py,l]);
+  if(nov||lab||zoomed){const ty=Math.max(M.t+10,py-9);const w=x.measureText(l.gene).width;
+   if(placed.some(q=>Math.abs(q[0]-px)<w*0.7+8&&Math.abs(q[1]-ty)<12))return;placed.push([px,ty]);
+   x.save();x.translate(px+3,ty);x.rotate(zoomed?0:-0.5);x.fillStyle=C.ink;x.font=(nov?'600 ':'')+'11px system-ui';x.fillText(l.gene,0,0);x.restore()}});
+ // selection rectangle
+ if(drag&&drag.shift){x.fillStyle=C.sel;const a=Math.min(drag.x0,drag.x1),b=Math.max(drag.x0,drag.x1);x.fillRect(a,M.t,b-a,H-M.b-M.t)}
+ x.strokeStyle=C.line;x.strokeRect(M.l,M.t,W-M.l-M.r,H-M.b-M.t);
+ drawGenes();drawOv();
+}
+function drawGenes(){
+ const span=view[1]-view[0],vc=visibleChrs(),show=span<=5e6&&vc.length===1;
+ const want=show?110:0;if(gt.clientHeight!==want){gt.style.height=want+'px';size()}
+ if(!show)return;const x=gt.getContext('2d');x.setTransform(DPR,0,0,DPR,0,0);x.clearRect(0,0,W,want);
+ const c=vc[0],gs=(D.genes[c]||[]).filter(g=>g[1]>=view[0]-OFF[c]&&g[0]<=view[1]-OFF[c]);const rows=[];x.font='10.5px system-ui';
+ gs.forEach(g=>{const a=Math.max(M.l,X(OFF[c]+g[0])),b=Math.min(W-M.r,X(OFF[c]+g[1]));const lw=x.measureText(g[3]).width;let r=0;
+  while(rows[r]!==undefined&&rows[r]>a-4)r++;if(r>4)return;rows[r]=Math.max(b,a+lw)+6;const y=12+r*20;
+  const hl=sel&&sel.gene===g[3];x.fillStyle=hl?C.novel:C.ink2;x.fillRect(a,y,Math.max(b-a,1.5),hl?5:3.5);x.fillStyle=hl?C.ink:C.muted;x.textAlign='left';
+  x.fillText(g[3]+(g[2]==='+'?' →':' ←'),a,y+14)});
+ x.fillStyle=C.muted;x.textAlign='left';x.fillText(D.genes_label||'Genes',M.l,want-2);
+}
+function drawOv(){
+ const x=ov.getContext('2d'),w=ov.clientWidth,h=ov.clientHeight;x.setTransform(DPR,0,0,DPR,0,0);x.clearRect(0,0,w,h);
+ const ox=g=>M.l+g/tot*(w-M.l-M.r);
+ CH.forEach((c,i)=>{x.fillStyle=i%2?C.c2:C.c1;x.globalAlpha=.35;x.fillRect(ox(OFF[c]),8,ox(OFF[c]+LEN[c])-ox(OFF[c]),h-16);x.globalAlpha=1});
+ ds.loci.forEach(l=>{x.fillStyle=l.status==='novel'?C.novel:C.known;x.fillRect(ox(gx(l.chr,l.pos))-1,6,2,h-12)});
+ x.strokeStyle=C.ink;x.lineWidth=1.5;x.strokeRect(ox(view[0]),3,Math.max(ox(view[1])-ox(view[0]),3),h-6);
+}
+// ---------- view changes
+function setView(a,b,push=true){if(push)hist.push(view.slice());const mid=(a+b)/2;let s=Math.max(b-a,2e4);a=mid-s/2;b=mid+s/2;
+ if(a<0){b-=a;a=0}if(b>tot){a-=b-tot;b=tot}view=[Math.max(0,a),Math.min(tot,b)];draw()}
+function zoomLocus(l){const pad=Math.max(2.5e5,(l.e-l.s)*0.4);setView(gx(l.chr,l.s)-pad,gx(l.chr,l.e)+pad);select(l)}
+$('genome').onclick=()=>setView(0,tot);$('back').onclick=()=>{if(hist.length){view=hist.pop();draw()}};
+$('lab').onchange=draw;
+// ---------- mouse
+let drag=null;
+cv.addEventListener('wheel',e=>{e.preventDefault();const r=cv.getBoundingClientRect(),g=Xi(e.clientX-r.left),f=e.deltaY>0?1.3:1/1.3;
+ setView(g-(g-view[0])*f,g+(view[1]-g)*f,false)},{passive:false});
+cv.addEventListener('mousedown',e=>{const r=cv.getBoundingClientRect();drag={x0:e.clientX-r.left,x1:e.clientX-r.left,v:view.slice(),shift:e.shiftKey,moved:false};cv.classList.add('drag')});
+addEventListener('mousemove',e=>{const r=cv.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
+ if(drag){drag.x1=px;if(Math.abs(drag.x1-drag.x0)>3)drag.moved=true;if(!drag.shift&&drag.moved){const d=(drag.x0-px)/(W-M.l-M.r)*(drag.v[1]-drag.v[0]);
+  let a=drag.v[0]+d,b=drag.v[1]+d;if(a<0){b-=a;a=0}if(b>tot){a-=b-tot;b=tot}view=[a,b]}draw();hideTip();return}
+ if(e.target!==cv){hideTip();return}hover(px,py,e)});
+addEventListener('mouseup',e=>{if(!drag)return;cv.classList.remove('drag');const d=drag;drag=null;
+ if(d.shift&&d.moved){const a=Xi(Math.min(d.x0,d.x1)),b=Xi(Math.max(d.x0,d.x1));setView(a,b);return}
+ if(d.moved){hist.push(d.v);draw();return}
+ const r=cv.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
+ const lh=leadHits.find(q=>Math.hypot(q[0]-px,q[1]-py)<9);if(lh){zoomLocus(lh[2]);return}
+ if(py>H-M.b){const ch=chrHits.find(q=>px>=q[0]&&px<=q[1]);if(ch){setView(OFF[ch[2]],OFF[ch[2]]+LEN[ch[2]]-1e6);return}}
+ const bd=bands.filter(q=>px>=q[0]-2&&px<=q[1]+2);if(bd.length){select(bd.sort((a,b)=>a[2].p-b[2].p)[0][2]);draw()}});
+cv.addEventListener('dblclick',()=>setView(0,tot));
+ov.addEventListener('click',e=>{const r=ov.getBoundingClientRect(),g=(e.clientX-r.left-M.l)/(ov.clientWidth-M.l-M.r)*tot,s=view[1]-view[0];setView(g-s/2,g+s/2)});
+function hover(px,py,e){
+ const lh=leadHits.find(q=>Math.hypot(q[0]-px,q[1]-py)<9);
+ if(lh){const l=lh[2];showTip(e,`<b>${l.gene}</b> · ${l.status} locus${l.change?' · '+l.change:''}<br>lead ${l.lead} · P ${fmtP(l.p)}<br>chr${l.chr}:${fmtN(l.s)}–${fmtN(l.e)}`);return}
+ let best=null,bd=7;for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){const a=hits.get((((px/6)|0)+dx)+','+(((py/6)|0)+dy));if(!a)continue;
+  for(const h of a){const d=Math.hypot(h[0]-px,h[1]-py);if(d<bd){bd=d;best=h}}}
+ if(best){const p=ds.pts[best[2]],i=best[3];showTip(e,`chr${best[2]}:${fmtN(p.pos[i])}${p.id&&p.id[i]?' '+p.id[i]:''}<br>P ${fmtP(Math.pow(10,-p.m[i]/100))}`);return}
+ const ch=toChr(Xi(px));showTip(e,`chr${ch[0]}:${fmtN(ch[1])}`)}
+function showTip(e,h){tip.innerHTML=h;tip.style.display='block';const w=tip.offsetWidth;tip.style.left=Math.min(e.clientX+14,innerWidth-w-8)+'px';tip.style.top=(e.clientY+14)+'px'}
+function hideTip(){tip.style.display='none'}
+cv.addEventListener('mouseleave',hideTip);
+// ---------- search
+function search(){const q=$('q').value.trim();if(!q)return;let m=q.replace(/,/g,'').match(/^(?:chr)?(\d+)[:\s](\d+)(?:-(\d+))?$/i);
+ if(m){const c=m[1],a=+m[2],b=m[3]?+m[3]:a;if(OFF[c]==null)return;setView(gx(c,a)-(m[3]?0:2.5e5),gx(c,b)+(m[3]?0:2.5e5));return}
+ const u=q.toUpperCase(),l=ds.loci.find(x=>x.gene.toUpperCase()===u);if(l){zoomLocus(l);return}
+ for(const c of CH){const g=(D.genes[c]||[]).find(x=>x[3].toUpperCase()===u);if(g){setView(gx(c,g[0])-5e5,gx(c,g[1])+5e5);return}}
+ $('q').style.borderColor=C.gws;setTimeout(()=>$('q').style.borderColor='',1200)}
+$('go').onclick=search;$('q').addEventListener('keydown',e=>{if(e.key==='Enter')search()});
+// ---------- details + table
+function select(l){sel=l;const det=$('det');
+ det.innerHTML=`<h2>${l.gene} <span class="tag ${l.status}">${l.status}</span></h2><dl>
+ <dt>Region</dt><dd class="mono">chr${l.chr}:${fmtN(l.s)}–${fmtN(l.e)} (${fmtBp(l.e-l.s+1)})</dd>
+ <dt>Lead SNV</dt><dd class="mono">${l.lead}</dd><dt>P</dt><dd>${fmtP(l.p)}</dd>
+ ${Object.entries(l.info||{}).filter(e=>e[1]!=null&&e[1]!=='').map(e=>`<dt>${e[0]}</dt><dd>${fmtV(e[0],e[1])}</dd>`).join('')}
+ ${l.change?`<dt>Note</dt><dd>${l.change}</dd>`:''}</dl><p><button id="zl">Zoom to locus</button></p>`;
+ $('zl').onclick=()=>zoomLocus(l);table()}
+function table(){
+ const F=[['all','All'],['known','Known'],['novel','Novel']];if(ds.loci.some(l=>l.change))F.push(['chg',ds.flag_label||'Flagged']);
+ $('filt').innerHTML=F.map(f=>`<span class="chip${LF===f[0]?' on':''}" data-f="${f[0]}">${f[1]}</span>`).join('')+`<input id="lq" placeholder="Filter genes…" size="14" value="${LQ}">`;
+ $('lq').oninput=e=>{LQ=e.target.value;table();const i=$('lq');i.focus();i.setSelectionRange(LQ.length,LQ.length)};
+ let L=ds.loci.filter(l=>(LF==='all'||(LF==='chg'?!!l.change:l.status===LF))&&(!LQ||l.gene.toLowerCase().includes(LQ.toLowerCase())));
+ const TC=ds.table_cols||[];const key=sortK.startsWith('c:')?(l=>{const v=(l.info||{})[sortK.slice(2)];return v==null?Infinity:v}):{pos:l=>gx(l.chr,l.pos),gene:l=>l.gene,p:l=>l.p,status:l=>l.status}[sortK];
+ L.sort((a,b)=>{const x=key(a),y=key(b);return (x<y?-1:x>y?1:0)*sortD});
+ $('lt').textContent=`Loci (${L.length} of ${ds.loci.length})`;
+ $('tab').innerHTML=`<thead><tr><th data-k="gene">Gene</th><th data-k="pos">Lead (chr:pos)</th><th data-k="p" class="num">P</th><th data-k="status">Status</th>${TC.map(c=>`<th data-k="c:${c}" class="num">${c}</th>`).join('')}<th>Note</th></tr></thead><tbody>`+
+  L.map((l,i)=>`<tr data-i="${ds.loci.indexOf(l)}"${sel===l?' style="background:var(--sel)"':''}><td><b>${l.gene}</b></td><td class="mono">${l.chr}:${fmtN(l.pos)}</td><td class="num">${fmtP(l.p)}</td>
+  <td><span class="tag ${l.status}">${l.status}</span></td>${TC.map(c=>`<td class="num">${(l.info||{})[c]==null?'–':fmtV(c,l.info[c])}</td>`).join('')}<td>${l.change?`<span class="tag new">${l.change}</span>`:''}</td></tr>`).join('')+'</tbody>';
+ $('filt').querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{LF=b.dataset.f;table()});
+ $('tab').querySelectorAll('th[data-k]').forEach(h=>h.onclick=()=>{const k=h.dataset.k;sortD=sortK===k?-sortD:1;sortK=k;table()});
+ $('tab').querySelectorAll('tbody tr').forEach(r=>r.onclick=()=>zoomLocus(ds.loci[+r.dataset.i]));}
+// ---------- dataset switch
+function useDs(k){ds=D.datasets.find(d=>d.key===k);sel=null;LF='all';
+ const n=ds.loci.length,nv=ds.loci.filter(l=>l.status==='novel').length;
+ $('stats').innerHTML=[...(ds.stats||[]),[n,'loci'],[n-nv,'known'],[nv,'novel']].map(t=>`<span class="tile"><b>${typeof t[0]==='number'?fmtN(t[0]):t[0]}</b>${t[1]}</span>`).join('');
+ $('det').innerHTML='<h2>Locus</h2><p class="muted">Click a locus in the plot or the table.</p>';table();draw()}
+D.datasets.forEach(d=>{const o=document.createElement('option');o.value=d.key;o.textContent=d.label;$('ds').appendChild(o)});
+$('ds').onchange=e=>useDs(e.target.value);
+$('ttl').textContent=D.title||'Interactive Manhattan plot';document.title=D.title||document.title;
+$('upd').textContent=`Built ${D.date}${D.build?' · '+D.build:''}${D.subtitle?' · '+D.subtitle:''} · made with manhatty`;
+if(D.datasets.length<2)$('dsl').style.display='none';
+if(D.gws)$('gwsl').textContent='P = '+D.gws.toExponential(0);
+$('theme').onclick=()=>{const r=document.documentElement,dark=r.dataset.theme?r.dataset.theme==='dark':matchMedia('(prefers-color-scheme: dark)').matches;
+ r.dataset.theme=dark?'light':'dark';try{localStorage.setItem('mh-theme',r.dataset.theme)}catch(e){}draw()};
+try{const t=localStorage.getItem('mh-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}
+addEventListener('resize',()=>{size();draw()});
+size();useDs(D.datasets[0].key);
+if(location.hash.length>1){$('q').value=decodeURIComponent(location.hash.slice(1));search()}
+</script>
+</body>
+</html>

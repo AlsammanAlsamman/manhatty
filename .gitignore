@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.ruff_cache/
+brainny-out/
+# built sites and data (made by `manhatty build` / examples/make_demo.py)
+*.html
+*.tsv
+*.tsv.gz
+examples/demo_site/
+# ...but the package's own pages and bundled reference data ship
+!src/manhatty/*.html
+!src/manhatty/resources/**/*.tsv
+!src/manhatty/resources/**/*.tsv.gz
