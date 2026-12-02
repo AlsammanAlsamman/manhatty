@@ -1,0 +1,30 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "manhatty"
+version = "0.1.0"
+description = "Self-contained interactive Manhattan plots (zoom, known / novel loci, gene track) from GWAS summary statistics"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+dependencies = ["pandas>=1.5", "numpy>=1.23", "pyyaml>=6"]
+keywords = ["GWAS", "Manhattan plot", "genetics", "visualization", "interactive"]
+classifiers = ["Programming Language :: Python :: 3", "Topic :: Scientific/Engineering :: Bio-Informatics",
+               "Topic :: Scientific/Engineering :: Visualization"]
+
+[project.optional-dependencies]
+dev = ["pytest", "ruff"]
+
+[project.scripts]
+manhatty = "manhatty.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/manhatty"]
+
+[tool.ruff]
+line-length = 150
+
+[tool.ruff.lint]
+ignore = ["C408"]

@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Venn of Analyses</title>
+<style>
+:root{--bg:#f7f8fa;--card:#ffffff;--ink:#1c2430;--ink2:#56606e;--muted:#8a93a0;--line:#d5dae1;--known:#2a78d6;--novel:#d9690a;--chip:#eef1f5;
+ --s0:#2a78d6;--s1:#eb6834;--s2:#1baf7a;--s3:#b04fb5;
+ --e0:#2a78d6;--e1:#eb6834;--e2:#1baf7a;--e3:#eda100;--e4:#e87ba4;--e5:#008300;--e6:#6250d6;--e7:#e34948;--sel:rgba(42,120,214,.10)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12161c;--card:#1b2129;--ink:#e6eaf0;--ink2:#a9b2be;--muted:#7d8794;--line:#333c48;
+ --known:#4f8fdc;--novel:#d8782c;--chip:#242c36;--s0:#3987e5;--s1:#d95926;--s2:#199e70;--s3:#c266c7;
+ --e0:#3987e5;--e1:#d95926;--e2:#199e70;--e3:#c98500;--e4:#d55181;--e5:#0ca30c;--e6:#9085e9;--e7:#e66767;--sel:rgba(79,143,220,.16)}}
+:root[data-theme="dark"]{--bg:#12161c;--card:#1b2129;--ink:#e6eaf0;--ink2:#a9b2be;--muted:#7d8794;--line:#333c48;--known:#4f8fdc;--novel:#d8782c;
+ --chip:#242c36;--s0:#3987e5;--s1:#d95926;--s2:#199e70;--s3:#c266c7;
+ --e0:#3987e5;--e1:#d95926;--e2:#199e70;--e3:#c98500;--e4:#d55181;--e5:#0ca30c;--e6:#9085e9;--e7:#e66767;--sel:rgba(79,143,220,.16)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{padding:14px 20px 6px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:baseline}
+h1{margin:0;font-size:19px;font-weight:650}.muted{color:var(--muted);font-size:12px}
+.back{font-size:13px;color:var(--ink2);text-decoration:none;border:1px solid var(--line);border-radius:7px;padding:2px 9px}.back:hover{border-color:var(--known)}
+button{font:inherit;font-size:13px;padding:4px 9px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:7px;cursor:pointer}
+.vdesc{border:1.5px solid var(--ink);border-radius:10px;padding:9px 12px;margin:4px 20px 12px;color:var(--ink);font-weight:650;font-size:13.5px;line-height:1.5;white-space:pre-line}
+.vdesc:empty{display:none}
+.vwrap{display:grid;grid-template-columns:minmax(300px,520px) minmax(0,1fr);gap:16px;padding:0 20px 30px}
+.mx{border-collapse:separate;border-spacing:3px;font-size:12.5px;margin:2px auto 8px}
+.mx th{font-weight:600;color:var(--ink2);font-size:11.5px;padding:2px 5px}.mx th.r{text-align:right;white-space:nowrap}
+.mx th.c{writing-mode:vertical-rl;transform:rotate(180deg);vertical-align:bottom;text-align:left;white-space:nowrap;padding:4px 2px}
+.mx td{min-width:46px;height:34px;text-align:center;border-radius:6px;cursor:pointer;font-variant-numeric:tabular-nums;font-weight:600}
+.mx td:hover{outline:2px solid var(--line)}.mx td.on{outline:2.5px solid var(--ink)}.mx td.d{font-weight:700}
+@media (max-width:900px){.vwrap{grid-template-columns:1fr}}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;min-width:0}
+.panel h2{margin:0 0 6px;font-size:15px}
+svg.venn{width:100%;height:auto;display:block}svg.venn text{font-family:inherit}.region{cursor:pointer}
+.legend{display:flex;flex-direction:column;gap:5px;font-size:12.5px;color:var(--ink2);margin-top:6px}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}
+.chip{border:1px solid var(--line);background:var(--chip);border-radius:99px;padding:2px 10px;font-size:12px;cursor:pointer;color:var(--ink2)}
+.chip.on{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.tw{max-height:640px;overflow:auto}
+table{border-collapse:collapse;width:100%;font-size:12.5px}
+th{position:sticky;top:0;background:var(--card);text-align:left;font-weight:600;color:var(--ink2);border-bottom:1px solid var(--line);padding:5px 6px;white-space:nowrap}
+td{padding:5px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:hover td{background:var(--sel)}tr.hl td{background:var(--sel)}
+.mono{font-family:ui-monospace,Consolas,monospace;font-size:12px}
+.mem{display:block;font-size:12px;color:var(--ink2);white-space:nowrap}.mem b{color:var(--ink)}
+.tag{font-size:11px;border-radius:99px;padding:0 7px;border:1px solid var(--line);color:var(--ink2)}.tag.n{border-color:var(--novel);color:var(--ink)}
+a.go{display:inline-block;font-size:12px;border:1px solid var(--line);border-radius:7px;padding:1px 8px;margin:1px 4px 1px 0;color:var(--ink);text-decoration:none;white-space:nowrap}
+a.go:hover{border-color:var(--known)}a.go.main{border-color:var(--known);font-weight:600}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:3px}
+.files{font-size:12px;color:var(--ink2);margin-top:8px}.files a{color:var(--known)}
+</style>
+</head>
+<body>
+<header><a class="back" href="../../index.html#venns">← All plots</a><h1 id="vt">Venn</h1><span class="muted" id="sub"></span><button id="theme" title="Switch light / dark">◐</button></header>
+<div class="vdesc" id="vd"></div>
+<div class="vwrap" id="vw"><div class="panel"><div class="chips" id="v4"></div><div id="mxw"></div><svg class="venn" id="venn" viewBox="0 0 520 440" role="img"></svg><div class="legend" id="vleg"></div>
+ <p class="muted" id="vhelp"></p><div class="files">Files in this folder: <a href="data/venn.json">data/venn.json</a> (summary and definition) ·
+ <a href="data/loci.tsv">data/loci.tsv</a> (every locus) · data/venn.js (this page's data)</div></div>
+ <div class="panel"><h2 id="lt">Loci</h2><div class="chips" id="vchips"></div><div class="tw"><table id="vtab"></table></div></div></div>
+<script>window.manhatty={_s:{},put(k,v){this._s[k]=v}};</script>
+<script src="data/venn.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtP=p=>p==null||isNaN(p)?'–':(p<1e-3?p.toExponential(1).replace('e','×10^').replace(/\^(-?)(\d+)/,(m,s,d)=>'⁻'.repeat(s?1:0)+[...d].map(x=>'⁰¹²³⁴⁵⁶⁷⁸⁹'[x]).join('')):p.toPrecision(2));
+const V0=Object.entries(manhatty._s).filter(([k])=>k.startsWith('venn:')).map(e=>e[1])[0];
+let v=V0,VIEW=null;   // VIEW: a category shown as the fourth ellipse
+function setView(c){VIEW=c&&V0.alt&&V0.alt[c]?c:null;v=VIEW?Object.assign({},V0,V0.alt[VIEW],{categories:[],only_categories:0}):V0;VKEY=null;VCAT=null}
+let VKEY=null,VST='all',HL=null,VCAT=null;
+const GEO={2:{c:[[195,215,140],[325,215,140]],lab:[[110,70,'start'],[410,70,'end']]},
+ 3:{c:[[200,170,125],[320,170,125],[260,275,125]],lab:[[95,40,'start'],[425,40,'end'],[260,425,'middle']]},
+ 4:{e:[[195,250,170,92,45],[255,205,170,92,45],[265,205,170,92,-45],[325,250,170,92,-45]],lab:[[48,118,'start'],[118,62,'start'],[402,62,'end'],[472,118,'end']]}};
+function inE(x,y,e){const a=e[4]*Math.PI/180,dx=x-e[0],dy=y-e[1],u=dx*Math.cos(a)+dy*Math.sin(a),w=-dx*Math.sin(a)+dy*Math.cos(a);return (u/e[2])**2+(w/e[3])**2<=1}
+function regionAt(x,y){const g=GEO[v.sets.length];return v.sets.filter((s,i)=>g.e?inE(x,y,g.e[i]):Math.hypot(x-g.c[i][0],y-g.c[i][1])<=g.c[i][2]).map(s=>s.label)}
+function keyOf(labs){const o=v.sets.map(s=>s.label);return labs.slice().sort((a,b)=>o.indexOf(a)-o.indexOf(b)).join('&')}
+function centroid(key){const want=key.split('&');let pts=[];
+ for(let x=0;x<520;x+=4)for(let y=0;y<440;y+=4){const r=regionAt(x,y);if(r.length===want.length&&want.every(w=>r.indexOf(w)>=0))pts.push([x,y])}
+ if(!pts.length)return null;const m=[pts.reduce((a,p)=>a+p[0],0)/pts.length,pts.reduce((a,p)=>a+p[1],0)/pts.length];
+ return pts.reduce((b,p)=>Math.hypot(p[0]-m[0],p[1]-m[1])<Math.hypot(b[0]-m[0],b[1]-m[1])?p:b)}   // the region's point nearest its centre (stays inside curved regions)
+function allKeys(){const L=v.sets.map(s=>s.label),out=[];for(let m=1;m<(1<<L.length);m++)out.push(L.filter((l,i)=>m&(1<<i)).join('&'));return out}
+const nice=k=>k.replace(/&/g,' ∩ ');
+const OV=v&&v.mode==='overlap';
+const MX=()=>v&&v.matrix;
+const RAMP=['#eef4fd','#cde2fb','#b7d3f6','#9ec5f4','#6da7ec','#3987e5','#2a78d6','#1c5cab','#104281'];
+function mxCell(k){const [i,j]=k.split(',').map(Number);return [i,j]}
+function mxTitle(k){const [i,j]=mxCell(k),L=v.matrix.labels;return i===j?`All loci of ${L[i]}`:`Loci shared by ${L[i]} and ${L[j]}`}
+function mxHas(g,k){const [i,j]=mxCell(k),m=g.mk.split('&'),L=v.matrix.labels;return m.indexOf(L[i])>=0&&m.indexOf(L[j])>=0}
+function matrixHtml(){const M=v.matrix,L=M.labels;let mx=1;L.forEach((a,i)=>L.forEach((b,j)=>{if(i!==j)mx=Math.max(mx,M.n[i][j])}));
+ let h='<table class="mx" role="grid"><thead><tr><th></th>'+L.map(l=>`<th class="c" scope="col">${esc(l)}</th>`).join('')+'</tr></thead><tbody>';
+ L.forEach((a,i)=>{h+=`<tr><th class="r" scope="row">${esc(a)}</th>`;L.forEach((b,j)=>{const x=M.n[i][j],d=i===j,k=Math.min(i,j)+','+Math.max(i,j);
+   const r=Math.min(RAMP.length-1,Math.round((x/mx)*(RAMP.length-1))),bg=d?css('--chip'):RAMP[r],fg=d?css('--ink'):(r>=5?'#ffffff':'#1c2430');
+   const pc=d?'':` (${Math.round(100*x/Math.max(1,Math.min(M.n[i][i],M.n[j][j])))}% of the smaller)`;
+   h+=`<td class="${d?'d':''}${VKEY===k?' on':''}" data-k="${k}" style="background:${bg};color:${fg}" title="${d?esc(a)+': '+x+' loci':esc(a)+' & '+esc(b)+': '+x+' shared loci'+pc}">${x}</td>`});h+='</tr>'});
+ return h+'</tbody></table>'}
+function tableOverlap(){
+ const keys=allKeys(),col={};v.sets.forEach((s,i)=>col[s.label]=css('--s'+i));
+ $('vchips').innerHTML=`<span class="chip${VKEY?'':' on'}" data-key="">All ${v.n_unique}</span>`+keys.map(k=>`<span class="chip${VKEY===k?' on':''}" data-key="${esc(k)}" title="loci found in ${esc(nice(k))} and in no other set">${esc(k.indexOf('&')>=0?nice(k):k+' only')} ${v.counts[k]}</span>`).join('')+
+  (v.only_categories?`<span class="chip${VKEY==='~'?' on':''}" data-key="~" title="loci of the categories that touch no locus of the sets">only in metas ${v.only_categories}</span>`:'')+
+  ` <span class="chip${VST==='novel'?' on':''}" data-st="novel">novel only</span>`+
+  ((v.categories||[]).length?`<div style="margin-top:6px"><span class="muted">Also a locus in:</span> `+v.categories.map(c=>`<span class="chip${VCAT===c.label?' on':''}" data-cat="${esc(c.label)}" title="${c.shared} of the shared loci; ${c.n} loci in this analysis">${esc(c.label)} ${c.shared}</span>`).join('')+
+   `<span class="chip${VCAT==='~none'?' on':''}" data-cat="~none" title="shared loci that no category has">none of them</span></div>`:'');
+ const G=v.groups.filter(g=>(MX()?(!VKEY||mxHas(g,VKEY)):!VKEY?g.keys.length:VKEY==='~'?!g.keys.length:g.key===VKEY)&&(VST!=='novel'||g.status==='novel')&&
+  (!VCAT||(VCAT==='~none'?!(g.cats||[]).length:(g.cats||[]).indexOf(VCAT)>=0))),pad=1e5;
+ $('lt').textContent=MX()?(VKEY?mxTitle(VKEY):'All loci')+` (${G.length} loci) · ${v.all_source}`:(VKEY==='~'?'Only in the metas (no locus in any set)':VKEY?(VKEY.indexOf('&')>=0?`Shared by ${nice(VKEY)} only`:`${VKEY} only`):'All loci of the sets')+(VCAT?(VCAT==='~none'?' · in none of the metas':` · also a locus in ${VCAT}`):'')+` (${G.length} loci) · ${v.all_source}`;
+ if(MX())$('vchips').innerHTML=`<span class="chip${VKEY?'':' on'}" data-key="">All ${v.groups.length}</span>`+(VKEY?`<span class="chip on" data-key="${esc(VKEY)}">${esc(mxTitle(VKEY))} ×</span>`:'')+
+  ` <span class="chip${VST==='novel'?' on':''}" data-st="novel">novel only</span>`;
+ const HC=(v.categories||[]).length>0;
+ $('vtab').innerHTML=`<thead><tr><th>Locus</th><th>Found in</th>${HC?'<th>Also a locus in (metas)</th>':''}<th>Lead in each set · P</th><th>Open</th></tr></thead><tbody>`+G.map(g=>{
+  const hash=`#${g.chr}:${Math.max(1,g.s-pad)}-${g.e+pad}`;
+  return `<tr><td><b>${esc(g.gene)}</b>${g.status==='novel'?' <span class="tag n">novel</span>':''}<br><span class="mono">chr${esc(g.chr)}:${g.s.toLocaleString()}–${g.e.toLocaleString()}</span></td>
+  <td>${g.keys.map(k=>`<span class="mem"><span class="dot" style="background:${col[k]}"></span>${esc(k)}</span>`).join('')||'<span class="muted">none of the sets</span>'}</td>
+  ${HC?`<td>${(g.cats||[]).map(c=>`<span class="tag">${esc(c)}</span>`).join(' ')||'<span class="muted">–</span>'}</td>`:''}
+  <td class="mono">${g.entries.map(e=>`<span style="color:${col[e.set]||css('--muted')}">●</span> ${e.category?esc(e.set)+': ':''}${esc(e.gene)} ${esc(e.rsid||e.lead)} ${fmtP(e.p)}${e.status==='novel'?' <span class="tag n">novel</span>':''}`).join('<br>')}</td>
+  <td>${[...new Set(g.entries.map(e=>e.dataset))].map((d,j)=>`<a class="go${j?'':' main'}" href="../../datasets/${encodeURIComponent(d)}/manhattan.html${hash}" title="${esc(v.labels[d])}">${esc((v.sets.find(s=>s.dataset===d)||(v.categories||[]).find(c=>c.dataset===d)||{label:d}).label)}</a>`).join('')}${(g.cats||[]).map(c=>{const C=(v.categories||[]).find(x=>x.label===c);return C&&!g.entries.some(e=>e.dataset===C.dataset)?`<a class="go" href="../../datasets/${encodeURIComponent(C.dataset)}/manhattan.html${hash}" title="${esc(v.labels[C.dataset]||c)}">${esc(c)}</a>`:''}).join('')}</td></tr>`}).join('')+'</tbody>'}
+function render(){
+ if(!v){document.body.insertAdjacentHTML('beforeend','<p style="margin:20px">Cannot read data/venn.js next to this page.</p>');return}
+ document.title=v.title;$('vt').textContent=v.title;$('sub').textContent=`${v.n_unique||v.items.length} ${OV?'loci (shared loci counted once)':'unique loci'} · built ${v.date||''} · made with manhatty`;
+ $('vd').textContent=v.description||'';
+ const AK=Object.keys(V0.alt||{});$('v4').innerHTML=AK.length?`<span class="muted">Fourth circle:</span> <span class="chip${VIEW?'':' on'}" data-v4="">none</span>`+
+  AK.map(c=>`<span class="chip${VIEW===c?' on':''}" data-v4="${esc(c)}" title="add ${esc(c)} as a fourth set: its own loci, shared by intersection like the others">${esc(c)}</span>`).join(''):'';
+ $('vhelp').textContent=OV?`Each set's own loci; loci of different sets whose regions intersect${v.window?' (or lie within '+(v.window/1e3).toFixed(0)+' kb)':''} are one shared locus, counted once in the region of exactly the sets that have it. No meta-analysis is used. Click a region to list its loci; each opens the set's Manhattan plot zoomed to it.`:`Click a region to list its loci; every locus opens that analysis's Manhattan plot zoomed to it. "New" = no locus of its member sets within ${(v.window/1e3).toFixed(0)} kb; "unique" = not a locus of any meta above its analysis.`;
+ if(MX()){$('venn').style.display='none';$('mxw').innerHTML=matrixHtml();$('v4').innerHTML='';
+  $('vhelp').textContent=`Each cell is the number of loci found by both analyses (loci are shared when their regions intersect); the grey diagonal is each analysis's own number of loci; darker blue = more shared. Hover a cell for the share of the smaller analysis; click it to list those loci.`;
+  $('vleg').innerHTML=v.matrix.labels.map((l,i)=>`<span><b>${esc(l)}</b> ${esc(v.labels[v.matrix.datasets[i]]||'')}</span>`).join('');
+  tableOverlap();return}
+ const g=GEO[v.sets.length],col=i=>css('--s'+i);let h='';
+ v.sets.forEach((s,i)=>{if(g.e){const e=g.e[i];h+=`<ellipse cx="${e[0]}" cy="${e[1]}" rx="${e[2]}" ry="${e[3]}" transform="rotate(${e[4]} ${e[0]} ${e[1]})" fill="${col(i)}" fill-opacity=".14" stroke="${col(i)}" stroke-width="2"/>`}
+  else{const c=g.c[i];h+=`<circle cx="${c[0]}" cy="${c[1]}" r="${c[2]}" fill="${col(i)}" fill-opacity=".16" stroke="${col(i)}" stroke-width="2"/>`}
+  const l=g.lab[i];h+=`<text x="${l[0]}" y="${l[1]}" text-anchor="${l[2]}" font-size="15" font-weight="650" fill="${css('--ink')}">${esc(s.label)}</text>`});
+ allKeys().forEach(k=>{const p=centroid(k);if(!p)return;const has=k in v.regions,n=has?v.counts[k]:'–',on=VKEY===k,nw=!OV&&has&&k.indexOf('&')>=0?v.new[k]:null;
+  h+=`<g class="region" data-k="${esc(k)}"><title>${esc(nice(k))}: ${OV?(k.indexOf('&')>=0?'shared by these sets only':'this set only')+' · '+n+' loci':has?esc(v.labels[v.regions[k]])+' · '+n+' loci':((v.pending||{})[k]?esc(v.pending[k])+': not available yet':'no meta-analysis yet')}</title>
+  <circle cx="${p[0]}" cy="${p[1]}" r="${(on?25:21)-(g.e?6:0)}" fill="${on?css('--ink'):css('--card')}" stroke="${css('--line')}" ${has?'':'stroke-dasharray="3 3"'}/>
+  <text x="${p[0]}" y="${p[1]+(nw!=null?1:(g.e?4:5))}" text-anchor="middle" font-size="${g.e?12:15}" font-weight="700" fill="${on?css('--card'):(has?css('--ink'):css('--muted'))}">${n}</text>
+  ${nw!=null?`<text x="${p[0]}" y="${p[1]+14}" text-anchor="middle" font-size="10" fill="${on?css('--card'):css('--ink2')}">+${nw} new</text>`:''}
+  ${has&&(v.unique||{})[k]!=null?`<text x="${p[0]}" y="${p[1]+(nw!=null?26:18)}" text-anchor="middle" font-size="10" fill="${on?css('--ink'):css('--ink2')}">${v.unique[k]} unique</text>`:''}</g>`});
+ if(OV&&v.only_categories){const on=VKEY==='~';h+=`<g class="region" data-k="~"><title>only in the metas: ${v.only_categories} loci with no locus in any set</title>
+  <rect x="402" y="360" width="112" height="72" rx="8" fill="${on?css('--ink'):css('--card')}" stroke="${css('--line')}" stroke-dasharray="4 3"/>
+  <text x="458" y="392" text-anchor="middle" font-size="18" font-weight="700" fill="${on?css('--card'):css('--ink')}">${v.only_categories}</text>
+  <text x="458" y="414" text-anchor="middle" font-size="11" fill="${on?css('--card'):css('--ink2')}">only in metas</text></g>`}
+ $('venn').innerHTML=h;
+ $('vleg').innerHTML=v.sets.map((s,i)=>`<span><i style="background:${col(i)}"></i><b>${esc(s.label)}</b> ${esc(s.title)}${OV?' · '+s.n+' loci':''}</span>`).join('')+(OV?((v.categories||[]).length?`<span class="muted">Metas (categories): ${v.categories.map(c=>esc(c.label)+' '+c.n+' loci').join(' · ')}</span>`:''):
+  allKeys().filter(k=>k.indexOf('&')>=0).map(k=>k in v.regions?`<span><b>${esc(nice(k))}</b> ${esc(v.labels[v.regions[k]])}</span>`:`<span class="muted"><b>${esc(nice(k))}</b> ${(v.pending||{})[k]?esc(v.pending[k])+' (not available yet)':'no meta-analysis yet'}</span>`).join(''));
+ OV?tableOverlap():table()}
+function table(){
+ const keys=allKeys();
+ const NU=v.n_unique||v.items.length;$('vchips').innerHTML=`<span class="chip${VKEY?'':' on'}" data-key="" title="unique loci: one locus found by several analyses counts once">All ${NU} unique</span>`+keys.map(k=>k in v.regions?
+   `<span class="chip${VKEY===k?' on':''}" data-key="${esc(k)}" title="${(v.unique||{})[k]!=null?(v.unique[k]+' unique: not a locus of any meta above it'):'top analysis'}">${esc(nice(k))} ${v.counts[k]}${(v.unique||{})[k]!=null?' · '+v.unique[k]+' unique':''}</span>`:`<span class="chip" title="no meta-analysis yet">${esc(nice(k))} –</span>`).join('')+
+  ` <span class="chip${VST==='unique'?' on':''}" data-st="unique" title="loci of an analysis that are not a locus of any meta above it">unique to its analysis</span><span class="chip${VST==='new'?' on':''}" data-st="new">new by combining</span><span class="chip${VST==='novel'?' on':''}" data-st="novel">novel only</span>`;
+ if(VKEY&&!(VKEY in v.regions)){$('lt').textContent=`${nice(VKEY)}: `+((v.pending||{})[VKEY]?`${v.pending[VKEY]} is not available yet`:'no meta-analysis of these sets yet');$('vtab').innerHTML='';return}
+ const pad=1e5,col={};v.sets.forEach((s,i)=>col[s.label]=css('--s'+i));
+ if(!VKEY&&v.groups){const G=v.groups.filter(g=>VST==='all'||(VST==='new'?g.new:VST==='unique'?g.unique:g.status==='novel'));
+  $('lt').textContent=`All: ${G.length} loci (${v.items.length} entries; a locus found by several analyses is listed once) · ${v.all_source||'computed'}`+
+   (v.spacing&&v.spacing.min_gap!=null?` · closest loci ${(v.spacing.min_gap/1e3).toFixed(0)} kb apart`+(v.spacing.closer_than_window.length?` (${v.spacing.closer_than_window.length} pairs within ${(v.window/1e3).toFixed(0)} kb)`:''):'');
+  $('vtab').innerHTML='<thead><tr><th>Locus</th><th>Found in</th><th>Best lead · P</th><th>Open</th></tr></thead><tbody>'+G.map(g=>{
+   const hash=`#${g.chr}:${Math.max(1,g.s-pad)}-${g.e+pad}`;
+   return `<tr><td><b>${esc(g.gene)}</b>${g.status==='novel'?' <span class="tag n">novel</span>':''}${g.new?' <span class="tag">new</span>':''}${g.unique?' <span class="tag">unique</span>':''}<br>
+   <span class="mono">chr${esc(g.chr)}:${g.s.toLocaleString()}–${g.e.toLocaleString()}</span></td>
+   <td>${g.keys.map(k=>`<span class="mem"><b>${esc(nice(k))}</b></span>`).join('')}</td><td class="mono">${esc(g.rsid||g.lead)}<br>${fmtP(g.p)}</td>
+   <td>${g.keys.map((k,j)=>{const d=v.regions[k];return `<a class="go${j?'':' main'}" href="../../datasets/${encodeURIComponent(d)}/manhattan.html${hash}" title="${esc(v.labels[d])}">${esc(nice(k))}</a>`}).join('')}</td></tr>`}).join('')+'</tbody>';
+  return}
+ const L=v.items.filter(it=>(!VKEY||it.key===VKEY)&&(VST==='all'||(VST==='new'?it.new:VST==='unique'?it.unique:it.status==='novel')));
+ $('lt').textContent=`${nice(VKEY)}: ${v.labels[v.regions[VKEY]]} (${L.length} loci)`;
+ $('vtab').innerHTML='<thead><tr><th>Locus</th><th>Analysis</th><th>Lead · P</th><th>Also a locus in</th><th>Open</th></tr></thead><tbody>'+L.map(it=>{
+  const hash=`#${it.chr}:${Math.max(1,it.s-pad)}-${it.e+pad}`,T=[it.dataset].concat((v.also||[]).filter(a=>a!==it.dataset));
+  const id=`${it.dataset}:${it.chr}:${it.pos}`;
+  return `<tr id="${esc(id)}"${HL===id?' class="hl"':''}><td><b>${esc(it.gene)}</b>${it.status==='novel'?' <span class="tag n">novel</span>':''}${it.new?' <span class="tag">new</span>':''}${it.unique?' <span class="tag" title="not a locus of any meta above this analysis">unique</span>':''}<br>
+  <span class="mono">chr${esc(it.chr)}:${it.s.toLocaleString()}–${it.e.toLocaleString()}</span></td>
+  <td><span class="mem"><b>${esc(nice(it.key))}</b></span></td><td class="mono">${esc(it.rsid||it.lead)}<br>${fmtP(it.p)}</td>
+  <td>${v.sets.map(s=>it.in_sets.indexOf(s.label)>=0?`<span class="mem"><span class="dot" style="background:${col[s.label]}"></span>${esc(s.label)}</span>`:'').join('')||'<span class="muted">none</span>'}</td>
+  <td>${T.map((d,j)=>`<a class="go${j?'':' main'}" href="../../datasets/${encodeURIComponent(d)}/manhattan.html${hash}" title="${esc(v.labels[d])}">${esc(v.labels[d].length>26?v.labels[d].slice(0,25)+'…':v.labels[d])}</a>`).join('')}</td></tr>`}).join('')+'</tbody>';
+ if(HL){const r=document.getElementById(HL);if(r)r.scrollIntoView({block:'center'})}}
+function go(){history.replaceState(null,'','#'+(VIEW?'v4='+encodeURIComponent(VIEW)+'/':'')+(VKEY?encodeURIComponent(VKEY):'')+(HL?'/'+encodeURIComponent(HL):''));render()}
+$('venn').addEventListener('click',e=>{const r=e.target.closest('.region');let k=r?r.dataset.k:null;
+ if(!k){const pt=$('venn').createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const q=pt.matrixTransform($('venn').getScreenCTM().inverse());
+  const labs=regionAt(q.x,q.y);k=labs.length?keyOf(labs):null}
+ VKEY=VKEY===k?null:k;HL=null;go()});
+$('mxw').addEventListener('click',e=>{const c=e.target.closest('td[data-k]');if(!c)return;VKEY=VKEY===c.dataset.k?null:c.dataset.k;HL=null;go()});
+$('v4').addEventListener('click',e=>{const c=e.target.closest('[data-v4]');if(!c)return;setView(c.dataset.v4||null);HL=null;go()});
+$('vchips').addEventListener('click',e=>{const c=e.target.closest('.chip');if(!c||(c.dataset.key===undefined&&!c.dataset.st&&!c.dataset.cat))return;
+ if(c.dataset.cat){VCAT=VCAT===c.dataset.cat?null:c.dataset.cat}else if(c.dataset.st){VST=VST===c.dataset.st?'all':c.dataset.st}else VKEY=c.dataset.key||null;HL=null;go()});
+$('theme').onclick=()=>{const r=document.documentElement,dark=r.dataset.theme?r.dataset.theme==='dark':matchMedia('(prefers-color-scheme: dark)').matches;
+ r.dataset.theme=dark?'light':'dark';try{localStorage.setItem('mh-theme',r.dataset.theme)}catch(e){}render()};
+try{const t=localStorage.getItem('mh-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}
+{const h=location.hash.slice(1).split('/').map(decodeURIComponent);if(h[0]&&h[0].startsWith('v4=')){setView(h.shift().slice(3))}if(h[0])VKEY=h[0];if(h[1])HL=h[1]}
+render();
+</script>
+</body>
+</html>

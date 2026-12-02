@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manhattan Plots Index</title>
+<style>
+:root{--bg:#f7f8fa;--card:#ffffff;--ink:#1c2430;--ink2:#56606e;--muted:#8a93a0;--line:#d5dae1;--c1:#8c96a3;--c2:#bcc3cc;--known:#2a78d6;--novel:#d9690a;--gws:#d03b3b;--chip:#eef1f5;
+ --s0:#2a78d6;--s1:#eb6834;--s2:#1baf7a;--sel:rgba(42,120,214,.10)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12161c;--card:#1b2129;--ink:#e6eaf0;--ink2:#a9b2be;--muted:#7d8794;--line:#333c48;
+ --c1:#6f7a87;--c2:#4a525d;--known:#4f8fdc;--novel:#d8782c;--gws:#f07070;--chip:#242c36;--s0:#3987e5;--s1:#d95926;--s2:#199e70;--sel:rgba(79,143,220,.16)}}
+:root[data-theme="dark"]{--bg:#12161c;--card:#1b2129;--ink:#e6eaf0;--ink2:#a9b2be;--muted:#7d8794;--line:#333c48;--c1:#6f7a87;--c2:#4a525d;--known:#4f8fdc;
+ --novel:#d8782c;--gws:#f07070;--chip:#242c36;--s0:#3987e5;--s1:#d95926;--s2:#199e70;--sel:rgba(79,143,220,.16)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{padding:18px 20px 6px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:baseline}
+h1{margin:0;font-size:20px;font-weight:650}.muted{color:var(--muted);font-size:12px}
+.tabs{display:flex;gap:4px;padding:4px;margin:6px 20px 10px;border-radius:12px;background:var(--chip);border:1px solid var(--line);width:max-content;max-width:calc(100% - 40px);flex-wrap:wrap}
+.tabs button{border:0;background:none;color:var(--ink2);font:inherit;font-weight:600;font-size:14px;padding:7px 16px;border-radius:9px;cursor:pointer}
+.tabs button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.tabs .cnt{font-size:11px;margin-left:6px;color:var(--muted)}
+.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:0 20px 12px}
+input,select,button{font:inherit;font-size:13px;padding:5px 10px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px}
+button{cursor:pointer}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:14px;padding:0 20px 30px}
+a.card{display:flex;flex-direction:column;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;color:inherit;text-decoration:none;min-width:0}
+a.card:hover{border-color:var(--known);box-shadow:0 4px 16px rgba(0,0,0,.08)}
+.card h2{margin:0;font-size:15px;line-height:1.3;overflow-wrap:anywhere}.card p{margin:0;font-size:12.5px;color:var(--ink2)}
+canvas.mini{width:100%;height:70px;display:block}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tag{font-size:11.5px;border-radius:99px;padding:1px 9px;background:var(--chip);color:var(--ink2);border:1px solid var(--line)}
+.tag.k{border-color:var(--known);color:var(--ink)}.tag.n{border-color:var(--novel);color:var(--ink)}
+.empty{padding:30px 20px;color:var(--ink2)}
+.vwrap{display:grid;grid-template-columns:minmax(300px,520px) minmax(0,1fr);gap:16px;padding:0 20px 30px}
+@media (max-width:900px){.vwrap{grid-template-columns:1fr}}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;min-width:0}
+.panel h2{margin:0 0 6px;font-size:15px}
+svg.venn{width:100%;height:auto;display:block}
+svg.venn text{font-family:inherit}
+.region{cursor:pointer}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12.5px;color:var(--ink2);margin-top:6px}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}
+.chip{border:1px solid var(--line);background:var(--chip);border-radius:99px;padding:2px 10px;font-size:12px;cursor:pointer;color:var(--ink2)}
+.chip.on{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.tw{max-height:620px;overflow:auto}
+table{border-collapse:collapse;width:100%;font-size:12.5px}
+th{position:sticky;top:0;background:var(--card);text-align:left;font-weight:600;color:var(--ink2);border-bottom:1px solid var(--line);padding:5px 6px;white-space:nowrap}
+td{padding:5px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:hover td{background:var(--sel)}
+.mono{font-family:ui-monospace,Consolas,monospace;font-size:12px}
+.mem{display:block;font-size:12px;color:var(--ink2);white-space:nowrap}
+.mem b{color:var(--ink)}
+a.go{display:inline-block;font-size:12px;border:1px solid var(--line);border-radius:7px;padding:1px 8px;margin:1px 4px 1px 0;color:var(--ink);text-decoration:none;white-space:nowrap}
+a.go:hover{border-color:var(--known)}a.go.main{border-color:var(--known);font-weight:600}
+.vdesc{border:1.5px solid var(--ink);border-radius:10px;padding:8px 11px;margin:4px 0 8px;color:var(--ink);font-weight:650;font-size:13.5px;line-height:1.45;white-space:pre-line}
+.vdesc:empty{display:none}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:3px}
+</style>
+</head>
+<body>
+<header><h1 id="ttl">Manhattan plots</h1><span class="muted" id="sub"></span></header>
+<nav class="tabs" id="tabs"></nav>
+<section id="tab-plots">
+ <div class="bar"><input id="q" placeholder="Search title, build, population, tag…" size="34" autocomplete="off">
+  <select id="sort"><option value="title">Sort: title</option><option value="loci">Sort: most loci</option><option value="novel">Sort: most novel</option><option value="date">Sort: newest</option></select>
+  <button id="theme" title="Switch light / dark">◐</button></div>
+ <div class="grid" id="grid"></div>
+</section>
+<section id="tab-venns" hidden>
+ <div class="bar"><input id="vq" placeholder="Search Venns…" size="30" autocomplete="off"></div>
+ <div class="grid" id="vgrid"></div>
+</section>
+<script>
+window.manhatty={_s:{},put(k,v){this._s[k]=v}};
+</script>
+<script src="catalog.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const C=manhatty._s.catalog,V=(C&&C.venns)||[];
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function fmt(v){return typeof v==='number'?v.toLocaleString():esc(v)}
+const fmtP=p=>p==null||isNaN(p)?'–':(p<1e-3?p.toExponential(1).replace('e','×10^').replace(/\^(-?)(\d+)/,(m,s,d)=>'⁻'.repeat(s?1:0)+[...d].map(x=>'⁰¹²³⁴⁵⁶⁷⁸⁹'[x]).join('')):p.toPrecision(2));
+// ---------------------------------------------------------------- tabs (#plots, #venns/<id>/<key>)
+const TABS=[['plots','Manhattan plots',C?C.datasets.length:0],['venns','Venns',V.length]];
+let TAB='plots';
+function setTab(t,push){TAB=t;$('tabs').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
+ TABS.forEach(x=>$('tab-'+x[0]).hidden=x[0]!==t);if(push)history.replaceState(null,'','#'+t);
+ if(t==='venns')renderVenn();else render()}
+$('tabs').innerHTML=TABS.map(t=>`<button data-t="${t[0]}">${t[1]}<span class="cnt">${t[2]}</span></button>`).join('');
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(b)setTab(b.dataset.t,true)};
+// ---------------------------------------------------------------- plots tab
+function render(){
+ const g=$('grid');if(!C){g.innerHTML='<div class="empty">No catalog.js next to this page. Run <code>manhatty index &lt;site folder&gt;</code>.</div>';return}
+ $('ttl').textContent=C.title;document.title=C.title;$('sub').textContent=`${C.datasets.length} plot${C.datasets.length===1?'':'s'} · ${V.length} Venn${V.length===1?'':'s'} · updated ${C.date} · made with manhatty`;
+ const q=$('q').value.trim().toLowerCase().split(/\s+/).filter(Boolean),s=$('sort').value;
+ let L=C.datasets.filter(d=>{const h=JSON.stringify([d.title,d.description,d.build,d.populations,d.tags,d.id]).toLowerCase();return q.every(w=>h.includes(w))});
+ L.sort((a,b)=>s==='loci'?b.n_loci-a.n_loci:s==='novel'?b.n_novel-a.n_novel:s==='date'?String(b.date).localeCompare(a.date):a.title.localeCompare(b.title));
+ g.innerHTML=L.map(d=>`<a class="card" href="datasets/${encodeURIComponent(d.id)}/manhattan.html"><h2>${esc(d.title)}</h2>
+  ${d.description?`<p>${esc(d.description)}</p>`:''}<canvas class="mini" data-id="${esc(d.id)}"></canvas>
+  <div class="tags">${(d.stats||[]).map(t=>`<span class="tag">${fmt(t[0])} ${esc(t[1])}</span>`).join('')}
+   <span class="tag">${d.n_loci} loci</span><span class="tag k">${d.n_known} known</span><span class="tag n">${d.n_novel} novel</span>
+   ${d.build_label||d.build?`<span class="tag">${esc(d.build_label||d.build)}</span>`:''}${(d.ld_pops||[]).length?`<span class="tag">LD: ${esc(d.ld_pops.join(', '))}</span>`:''}
+   ${(d.tags||[]).map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div><p class="muted">${esc(d.date)} · ${esc(d.id)}</p></a>`).join('')||'<div class="empty">No plot matches.</div>';
+ g.querySelectorAll('canvas').forEach(cv=>mini(cv,C.datasets.find(d=>d.id===cv.dataset.id)))}
+function mini(cv,d){const r=window.devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;cv.width=w*r;cv.height=h*r;const x=cv.getContext('2d');x.scale(r,r);
+ const ch=Object.keys(d.profile).sort((a,b)=>(isNaN(+a)?99:+a)-(isNaN(+b)?99:+b));const n=ch.reduce((s,c)=>s+d.profile[c].length+3,0);
+ let mx=8;ch.forEach(c=>d.profile[c].forEach(v=>mx=Math.max(mx,v/100)));const fy=v=>v<=20?v:20+12*Math.log10(1+(v-20)/8),Y=v=>h-2-fy(v)/fy(mx)*(h-6);
+ let i=0;const bw=w/n;ch.forEach((c,k)=>{d.profile[c].forEach(v=>{const m=v/100;x.fillStyle=m>7.3?css('--known'):(k%2?css('--c2'):css('--c1'));x.fillRect(i*bw,Y(m),Math.max(bw,1),h-2-Y(m));i++});i+=3});
+ x.strokeStyle=css('--gws');x.setLineDash([3,3]);x.beginPath();x.moveTo(0,Y(7.3));x.lineTo(w,Y(7.3));x.stroke()}
+$('q').oninput=render;$('sort').onchange=render;
+// ---------------------------------------------------------------- Venns tab: one card per venns/<id>/ folder
+let VID=null,VKEY=null;
+const GEO={2:{c:[[195,215,140],[325,215,140]],lab:[[110,70,'start'],[410,70,'end']]},
+ 3:{c:[[200,170,125],[320,170,125],[260,275,125]],lab:[[95,40,'start'],[425,40,'end'],[260,425,'middle']]}};
+function centroidOf(v,key){const g=GEO[v.sets.length],want=key.split('&');let sx=0,sy=0,n=0;
+ for(let x=0;x<520;x+=8)for(let y=0;y<440;y+=8){const r=v.sets.filter((s,i)=>Math.hypot(x-g.c[i][0],y-g.c[i][1])<=g.c[i][2]).map(s=>s.label);
+  if(r.length===want.length&&want.every(w=>r.indexOf(w)>=0)){sx+=x;sy+=y;n++}}return n?[sx/n,sy/n]:null}
+function miniVenn(v){const g=GEO[v.sets.length];if(!g)return '';const L=v.sets.map(s=>s.label);let h='';
+ v.sets.forEach((s,i)=>{const c=g.c[i];h+=`<circle cx="${c[0]}" cy="${c[1]}" r="${c[2]}" fill="${css('--s'+i)}" fill-opacity=".16" stroke="${css('--s'+i)}" stroke-width="3"/>`;
+  const l=g.lab[i];h+=`<text x="${l[0]}" y="${l[1]}" text-anchor="${l[2]}" font-size="22" font-weight="700" fill="${css('--ink')}">${esc(s.label)}</text>`});
+ for(let m=1;m<(1<<L.length);m++){const k=L.filter((l,i)=>m&(1<<i)).join('&'),p=centroidOf(v,k);if(!p)continue;const has=k in v.regions;
+  h+=`<text x="${p[0]}" y="${p[1]+8}" text-anchor="middle" font-size="24" font-weight="700" fill="${has?css('--ink'):css('--muted')}">${has?v.counts[k]:'–'}</text>`}
+ return `<svg viewBox="0 0 520 440" style="width:100%;max-height:230px;display:block">${h}</svg>`}
+function renderVenn(){
+ const q=($('vq').value||'').trim().toLowerCase().split(/\s+/).filter(Boolean);
+ const L=V.filter(v=>{const h=JSON.stringify([v.title,v.description,v.sets.map(s=>[s.label,s.title])]).toLowerCase();return q.every(w=>h.includes(w))});
+ $('vgrid').innerHTML=L.map(v=>`<a class="card" href="venns/${encodeURIComponent(v.id)}/venn.html"><h2>${esc(v.title)}</h2>
+  ${v.description?`<div class="vdesc">${esc(v.description)}</div>`:''}${miniVenn(v)}
+  <div class="tags">${v.sets.map((s,i)=>`<span class="tag"><span class="dot" style="background:${css('--s'+i)}"></span>${esc(s.label)}: ${esc(s.title)}</span>`).join('')}
+   ${v.mode==='overlap'?`<span class="tag" title="shared loci counted once">${v.n_loci} loci</span><span class="tag">shared loci (no metas)</span>`:`<span class="tag" title="unique loci across all analyses">${v.n_loci} unique loci</span><span class="tag">${Object.keys(v.regions).length} analyses</span>`}</div>
+  <p class="muted">${esc(v.date||'')} · venns/${esc(v.id)}/</p></a>`).join('')||
+  (V.length?'<div class="empty">No Venn matches.</div>':'<div class="empty">No Venns yet. Add <code>venns:</code> to the config and run <code>manhatty build config.yaml --venns-only</code>; each Venn is written to <code>venns/&lt;id&gt;/</code>.</div>')}
+$('vq').oninput=renderVenn;
+// ---------------------------------------------------------------- theme, start
+$('theme').onclick=()=>{const r=document.documentElement,dark=r.dataset.theme?r.dataset.theme==='dark':matchMedia('(prefers-color-scheme: dark)').matches;
+ r.dataset.theme=dark?'light':'dark';try{localStorage.setItem('mh-theme',r.dataset.theme)}catch(e){}setTab(TAB)};
+try{const t=localStorage.getItem('mh-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}
+addEventListener('resize',()=>{if(TAB==='plots')render()});
+render();
+{const h=decodeURIComponent(location.hash.slice(1)).split('/');if(h[0]==='venns'){if(h[1]){location.replace('venns/'+encodeURIComponent(h[1])+'/venn.html'+(h[2]?'#'+encodeURIComponent(h[2]):''));}else setTab('venns')}else setTab('plots')}
+</script>
+</body>
+</html>

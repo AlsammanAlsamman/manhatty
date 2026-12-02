@@ -1,0 +1,55 @@
+# manhatty config: `manhatty build config.yaml` -> site/index.html + site/datasets/<id>/manhattan.html
+# Paths are relative to this file. Per dataset only `sumstats` is required.
+site: manhatty_site
+title: "SLE meta-analyses"           # title of the index page
+build: hg19                          # default genome build (a dataset can override it); hg19 / GRCh37 brings the karyotype and genes
+gws: 5.0e-8                          # red line
+suggestive: 1.0e-5                   # dashed line
+keep_p: 5.0e-3                       # genome view: keep every variant below this P ...
+locus_p: 0.1                         # ... every variant below this P within `window` of a locus ...
+window: 500000
+thin: 100                            # ... and 1 in N of the rest. Zoomed in, every variant of the chromosome is shown.
+detail_p: 1.0                        # zoomed-in files keep variants with P <= detail_p (lower it for smaller folders)
+
+# genes:                             # optional for hg19 (built in); give your own table for other builds
+#   file: genes.tsv                  # columns chr, start, end, strand, name
+#   label: "Genes"
+
+known: known_loci.tsv                # optional site-wide catalogue (chr, start[, end, source, label]): known / novel for every plot ...
+known_window: 500000
+known_track: "Published loci"        # ... and shown as a track
+column_labels: {het_P: "Heterogeneity P"}   # display names of extra loci columns
+rsids: g1000_eur_eas_amr.bim          # optional: rsIDs by chr:pos(+alleles) from a PLINK .bim or a table (chr, pos, rsid[, a1, a2])
+
+tracks:                              # region rows under the plot, for every dataset (chr, start, end[, label, color]; BED works)
+  - {name: "ATAC peaks", file: atac_peaks.bed, color: "#7b8693"}
+
+datasets:
+  - id: eur_eas_his                  # folder name: site/datasets/eur_eas_his/
+    label: "EUR + EAS + Hispanic meta"
+    description: "14 cohorts, METAL"
+    sumstats: meta.tsv.gz
+    columns: {chr: CHR, pos: BP, p: P, id: MARKER}      # optional; common spellings are detected
+    loci: loci.tsv                   # chr, start, end, lead_pos, lead_snp, p, gene[, status, flag, any extra column]
+    ld: ld.tsv                       # optional LD of each lead: lead, pop, chr, pos, r2 (`manhatty ld` makes it from PLINK panels)
+    info_columns: [OR, direction]    # extra loci columns in the locus panel
+    table_columns: [OR]              # ... and in the loci table
+    flag_label: "New"                # filter name for loci with a flag
+    loci_where: {stage: EEH}         # keep only matching rows of the loci table
+    cases: 25714                     # tiles: cases, controls, variants and lambda (computed); or give `stats:` yourself
+    controls: 469096
+    compare: {with: eur_eas, window: 250000, new: "new vs EUR + EAS", missing: "not genome-wide here"}
+    loci_tracks:                     # loci of other plots as tracks
+      - {dataset: eur_eas, name: "EUR + EAS loci", color: "#7b4fb3"}
+    tracks:                          # rows for this dataset only
+      - {name: "Credible sets", file: credible_sets.tsv, color: "#7b4fb3"}
+    tags: [SLE, trans-ancestry]
+
+venns:                               # tab "Venns" on the main page; 2 or 3 sets of loci (plots of this config)
+  - id: eur_eas_his
+    title: "EUR vs EAS vs HIS loci"
+    sets: [{dataset: eur, label: EUR}, {dataset: eas, label: EAS}, {dataset: his, label: HIS}]
+    window: 250000                   # loci of different sets within this distance are one shared region
+    regions: {"EUR&EAS": eur_eas, "EUR&EAS&HIS": eur_eas_his}  # each overlap = the meta of those sets (missing: "no meta yet")
+    also: [eur_eas_his]              # plots offered for every region
+

@@ -1,0 +1,7 @@
+title: "manhatty demo (synthetic data)"
+build: GRCh37
+genes: {file: demo_genes.tsv, label: "Demo genes"}
+datasets:
+  - {key: meta, label: "Meta-analysis", sumstats: demo_meta.tsv.gz, loci: demo_loci.tsv, info_columns: [OR], table_columns: [OR],
+     flag_label: "New", stats: [[25000, cases], [400000, controls]]}
+  - {key: part, label: "One ancestry", sumstats: demo_part.tsv.gz}

@@ -1,0 +1,4 @@
+hg19 / GRCh37 reference tracks bundled with manhatty
+- cytoband.tsv: UCSC hg19 cytoBand (hgdownload.soe.ucsc.edu/goldenPath/hg19/database/cytoBand.txt.gz), chr1-22, X, Y; downloaded 2026-11-30.
+- genes.tsv.gz: GENCODE protein-coding genes, GRCh37 coordinates (chr, start, end, strand, name); clone-name genes removed.
+- refgene.tsv.gz: UCSC refGene hg19 (hgdownload.soe.ucsc.edu/goldenPath/hg19/database/refGene.txt.gz; local copy from gwassnakemake/resources, 2025-08-26), transcripts with exons and CDS, chr1-22, X, Y; made by tools/make_refgene.py. Used for the lead-variant function (exonic, UTR, intronic, splicing, ncRNA, up/downstream, intergenic).
