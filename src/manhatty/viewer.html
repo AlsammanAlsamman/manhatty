@@ -63,6 +63,11 @@ tr:hover td{background:var(--sel);cursor:pointer}
 .back{font-size:13px;color:var(--ink2);text-decoration:none;border:1px solid var(--line);border-radius:7px;padding:2px 9px}.back:hover{border-color:var(--known)}
 .ldl{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--ink2);margin-top:8px}.ldl i{width:12px;height:12px;display:inline-block;border-radius:2px}
 #err{margin:20px;color:var(--gws)}
+.look{position:relative;display:inline-block}
+.sug{position:absolute;z-index:30;left:0;top:100%;margin-top:3px;min-width:100%;max-height:330px;overflow:auto;background:var(--card);border:1px solid var(--line);
+ border-radius:9px;box-shadow:0 6px 22px rgba(0,0,0,.16);padding:3px}
+.sug div{padding:4px 9px;border-radius:6px;cursor:pointer;white-space:nowrap;font-size:13px;display:flex;justify-content:space-between;gap:14px}
+.sug div.on,.sug div:hover{background:var(--sel)}.sug small{color:var(--muted);font-size:11.5px}.sug .hd{cursor:default;color:var(--muted);font-size:11.5px}
 </style>
 </head>
 <body>
@@ -72,7 +77,7 @@ tr:hover td{background:var(--sel);cursor:pointer}
  <div class="stats" id="stats"></div>
 </div>
 <div class="bar">
- <input id="q" placeholder="Gene, rsID, chr:pos or chr:start-end" size="26" autocomplete="off"><button id="go">Go</button>
+ <span class="look"><input id="q" placeholder="Gene, rsID, chr:pos or chr:start-end" size="26" autocomplete="off" spellcheck="false"><span class="sug" id="sug" hidden></span></span><button id="go">Go</button>
  <button id="genome">Whole genome</button><button id="back">Back</button>
  <label class="muted"><input type="checkbox" id="lab"> label known loci too</label>
  <div class="legend"><span><i class="sw" style="background:var(--known);border-radius:50%"></i>known locus (●)</span>
@@ -297,12 +302,43 @@ tk.addEventListener('mousemove',e=>{const r=tk.getBoundingClientRect(),px=e.clie
  if(h)showTip(e,`<b>${h[4].name}</b>${h[5][2]?': '+h[5][2]:''}<br>chr${h[6]}:${fmtN(h[5][0])}–${fmtN(h[5][1])}`);else hideTip()});
 tk.addEventListener('mouseleave',hideTip);
 // ---------- search
-function search(){const q=$('q').value.trim();if(!q)return;let m=q.replace(/,/g,'').match(/^(?:chr)?(\d+)[:\s](\d+)(?:-(\d+))?$/i);
+function search(){$('sug').hidden=true;const q=$('q').value.trim();if(!q)return;let m=q.replace(/,/g,'').match(/^(?:chr)?(\d+)[:\s](\d+)(?:-(\d+))?$/i);
  if(m){const c=m[1],a=+m[2],b=m[3]?+m[3]:a;if(OFF[c]==null)return;setView(gx(c,a)-(m[3]?0:2.5e5),gx(c,b)+(m[3]?0:2.5e5));return}
  const u=q.toUpperCase(),l=ds.loci.find(x=>x.gene.toUpperCase()===u||(x.rsid||'').toUpperCase()===u);if(l){zoomLocus(l);return}
- if(/^rs\d+$/i.test(q)){for(const c of CH){const p=ds.pts[c];if(!p||!p.rs)continue;const i=p.rs.indexOf(q.toLowerCase());if(i>=0){setView(gx(c,p.pos[i])-2.5e5,gx(c,p.pos[i])+2.5e5);return}}}
+ if(/^rs\d+$/i.test(q)){const rs=q.toLowerCase();for(const c of CH){const p=ds.pts[c];if(!p||!p.rs)continue;const i=p.rs.indexOf(rs);if(i>=0){setView(gx(c,p.pos[i])-2.5e5,gx(c,p.pos[i])+2.5e5);return}}
+  findRs(rs).then(r=>{if(r)setView(gx(r[0],r[1])-2.5e5,gx(r[0],r[1])+2.5e5);else miss()});return}
  for(const c of CH){const g=(genes()[c]||[]).find(x=>x[3].toUpperCase()===u);if(g){setView(gx(c,g[0])-5e5,gx(c,g[1])+5e5);return}}
- $('q').style.borderColor=C.gws;setTimeout(()=>$('q').style.borderColor='',1200)}
+ miss();const s=sugFor(q);if(s.length)showSug()}
+function miss(){$('q').style.borderColor=C.gws;setTimeout(()=>$('q').style.borderColor='',1200)}
+// rsIDs not drawn in the genome view: the site's SNP index (shared/snps/) gives the chromosome, its zoomed-in file the position
+async function findRs(rs){try{const ix=await need('../../shared/snps/index.js','snpindex'),num=+rs.slice(2),k=Math.floor(num/ix.shard);
+ if(ix.shards.indexOf(k)<0)return null;const sh=await need('../../shared/snps/s'+k+'.js','snps'+k);let v=0,c=null;
+ for(let i=0;i<sh.r.length;i++){v+=sh.r[i];if(v===num){c=ix.chrs[sh.c.charCodeAt(i)-65];break}if(v>num)break}
+ if(c==null||OFF[c]==null)return null;const p=DET[c]||await need('data/chr'+c+'.js','chr'+c);DET[c]=p;
+ let i=p.rs?p.rs.indexOf(rs):-1;if(i<0&&p.id)i=p.id.findIndex(x=>String(x).split(':')[0].toLowerCase()===rs);return i>=0?[c,p.pos[i]]:null}catch(e){return null}}
+// ---------- gene suggestions under the search box
+let GN=null,SG=[],SGI=-1;
+function geneNames(){if(GN)return GN;const g=genes();if(!g||!Object.keys(g).length)return null;const m=new Map();
+ Object.entries(g).forEach(([c,a])=>a.forEach(x=>{const k=x[3].toUpperCase();if(!m.has(k))m.set(k,[x[3],c,x[0],x[1]])}));
+ ds.loci.forEach(l=>{const k=String(l.gene).toUpperCase();if(!m.has(k))m.set(k,[l.gene,l.chr,l.s,l.e])});
+ return GN=[...m.values()].sort((a,b)=>a[0].length-b[0].length||a[0].localeCompare(b[0]))}
+function lev(a,b){if(Math.abs(a.length-b.length)>2)return 9;let p=[...Array(b.length+1).keys()];
+ for(let i=1;i<=a.length;i++){const q=[i];for(let j=1;j<=b.length;j++)q[j]=Math.min(p[j]+1,q[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=q}return p[b.length]}
+function sugFor(q){const u=q.toUpperCase(),G=geneNames();if(!G||!u||/^RS\d|^(CHR)?[0-9XYM]+[:_\s]\d/.test(u))return [];
+ const a=[],b=[];for(const g of G){const n=g[0].toUpperCase();if(n.startsWith(u)){if(a.length<12)a.push(g)}else if(u.length>1&&b.length<12&&n.includes(u))b.push(g)}
+ const r=a.concat(b).slice(0,12);if(r.length)return r;
+ return G.map(g=>[lev(u,g[0].toUpperCase()),g]).filter(x=>x[0]<=2).sort((x,y)=>x[0]-y[0]).slice(0,8).map(x=>Object.assign([...x[1]],{dym:1}))}
+function showSug(){const q=$('q').value.trim(),el=$('sug');SG=sugFor(q);SGI=-1;
+ if(!SG.length||(SG.length===1&&SG[0][0].toUpperCase()===q.toUpperCase())){el.hidden=true;return}
+ el.innerHTML=(SG[0].dym?'<div class="hd">no gene starts with that; did you mean</div>':'')+
+  SG.map((g,i)=>`<div data-i="${i}"><b>${esc(g[0])}</b><small>chr${esc(g[1])}:${(g[2]/1e6).toFixed(2)} Mb</small></div>`).join('');el.hidden=false}
+$('q').addEventListener('input',showSug);$('q').addEventListener('focus',()=>{genes();showSug()});
+$('q').addEventListener('blur',()=>setTimeout(()=>$('sug').hidden=true,150));
+$('q').addEventListener('keydown',e=>{const el=$('sug');
+ if((e.key==='ArrowDown'||e.key==='ArrowUp')&&!el.hidden&&SG.length){e.preventDefault();SGI=(SGI+(e.key==='ArrowDown'?1:-1)+SG.length)%SG.length;
+  el.querySelectorAll('div[data-i]').forEach(x=>x.classList.toggle('on',+x.dataset.i===SGI))}
+ else if(e.key==='Escape')el.hidden=true;else if(e.key==='Enter'&&!el.hidden&&SGI>=0)$('q').value=SG[SGI][0]},true);
+$('sug').addEventListener('mousedown',e=>{const d=e.target.closest('div[data-i]');if(!d)return;e.preventDefault();$('q').value=SG[+d.dataset.i][0];search()});
 $('go').onclick=search;$('q').addEventListener('keydown',e=>{if(e.key==='Enter')search()});
 // ---------- details + table
 function loadLD(l){LDM=null;if(!l.ld||!l.ld.length){LDD=null;return}

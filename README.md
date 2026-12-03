@@ -1,20 +1,20 @@
 <div align="center">
 
-<img src="docs/images/logo.png" alt="manhatty logo" width="148">
+<img src="https://raw.githubusercontent.com/AlsammanAlsamman/manhatty/main/docs/images/logo.png" alt="manhatty logo" width="148">
 
 # manhatty
 
 **Interactive Manhattan plots from GWAS summary statistics: one folder you can open, zip and share. It needs no server and no internet.**
 
 [![Python](https://img.shields.io/badge/python-3.10%2B-2a78d6?logo=python&logoColor=white)](pyproject.toml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-2a78d6)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-2a78d6)](https://github.com/AlsammanAlsamman/manhatty/blob/main/LICENSE)
 [![Offline](https://img.shields.io/badge/runs-offline-d9690a)](#how-it-works-a-site-of-plots)
 [![No server](https://img.shields.io/badge/server-none-d9690a)](#how-it-works-a-site-of-plots)
 [![Builds](https://img.shields.io/badge/GRCh37%20%7C%20GRCh38-any%20build-56606e)](#inputs)
 
 [Features](#features) · [Quick start](#quick-start) · [Showcase: type 2 diabetes](#showcase-type-2-diabetes) · [Inputs](#inputs) · [How it works](#how-it-works-a-site-of-plots)
 
-<img src="docs/images/hero.png" alt="TCF7L2 locus in DIAMANTE 2022, light and dark mode" width="100%">
+<img src="https://raw.githubusercontent.com/AlsammanAlsamman/manhatty/main/docs/images/hero.png" alt="TCF7L2 locus in DIAMANTE 2022, light and dark mode" width="100%">
 
 <sub>TCF7L2 in the DIAMANTE 2022 type 2 diabetes GWAS: LD with the lead in LocusZoom colours, gene track, karyotype and a known-loci track, in light and dark mode.</sub>
 
@@ -42,10 +42,10 @@ One main page lists every analysis as a card: a mini Manhattan plot, cases and c
 loci, build, LD populations and tags. You can search and sort the cards.
 
 </td>
-<td width="50%"><img src="docs/images/index.png" alt="Main page with one card per GWAS"></td>
+<td width="50%"><img src="https://raw.githubusercontent.com/AlsammanAlsamman/manhatty/main/docs/images/index.png" alt="Main page with one card per GWAS"></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/images/genome.png" alt="Genome-wide view"></td>
+<td width="50%"><img src="https://raw.githubusercontent.com/AlsammanAlsamman/manhatty/main/docs/images/genome.png" alt="Genome-wide view"></td>
 <td width="50%" valign="top">
 
 ### 🧭 Zoom anywhere
@@ -64,15 +64,17 @@ The page also shows a **gene track**, cytobands and your own region tracks (cred
 …). Hovering a variant shows its rsID, position, alleles, P and r², with a crosshair through every track.
 
 </td>
-<td width="50%"><img src="docs/images/locus.png" alt="Locus view with LD, genes and tooltip"></td>
+<td width="50%"><img src="https://raw.githubusercontent.com/AlsammanAlsamman/manhatty/main/docs/images/locus.png" alt="Locus view with LD, genes and tooltip"></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/images/region.png" alt="Region view on chromosome 10"></td>
+<td width="50%"><img src="https://raw.githubusercontent.com/AlsammanAlsamman/manhatty/main/docs/images/region.png" alt="Region view on chromosome 10"></td>
 <td width="50%" valign="top">
 
 ### 🔎 Search by anything
-You can search by gene, rsID, `chr:pos` or `chr:start-end`. Every view is a link: `manhattan.html#TCF7L2` or
-`#chr10:95000000-125000000` opens straight there.
+You can search by gene, rsID, `chr:pos` or `chr:start-end`; gene names are suggested as you type (with a "did you mean"
+for typos). Every view is a link: `manhattan.html#TCF7L2` or `#chr10:95000000-125000000` opens straight there. On the
+main page, **Look up** gives an rsID's P in every plot, or the strongest variant of a gene or region in every plot
+(`index.html#q=rs7903146`).
 
 </td>
 </tr>
@@ -85,10 +87,10 @@ and any extra columns you choose. **Across datasets** lists the strongest varian
 of the site, significant or not.
 
 </td>
-<td width="50%"><img src="docs/images/panels.png" alt="Across datasets, loci table and locus panel"></td>
+<td width="50%"><img src="https://raw.githubusercontent.com/AlsammanAlsamman/manhatty/main/docs/images/panels.png" alt="Across datasets, loci table and locus panel"></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/images/venn.png" alt="Venn of shared loci"></td>
+<td width="50%"><img src="https://raw.githubusercontent.com/AlsammanAlsamman/manhatty/main/docs/images/venn.png" alt="Venn of shared loci"></td>
 <td width="50%" valign="top">
 
 ### ⭕ Venns of analyses
@@ -103,15 +105,15 @@ plot zoomed to that locus. With more than 5 analyses, a matrix of shared loci re
 <details>
 <summary><b>🌙 Dark mode</b> (click to expand)</summary>
 <br>
-<img src="docs/images/index-dark.png" alt="Main page, dark mode">
-<img src="docs/images/genome-dark.png" alt="Genome view, dark mode">
-<img src="docs/images/locus-dark.png" alt="Locus view, dark mode">
+<img src="https://raw.githubusercontent.com/AlsammanAlsamman/manhatty/main/docs/images/index-dark.png" alt="Main page, dark mode">
+<img src="https://raw.githubusercontent.com/AlsammanAlsamman/manhatty/main/docs/images/genome-dark.png" alt="Genome view, dark mode">
+<img src="https://raw.githubusercontent.com/AlsammanAlsamman/manhatty/main/docs/images/locus-dark.png" alt="Locus view, dark mode">
 </details>
 
 ## Quick start
 
 ```bash
-pip install git+https://github.com/AlsammanAlsamman/manhatty     # or: pip install -e .  (from a clone)
+pip install manhatty     # or: pip install git+https://github.com/AlsammanAlsamman/manhatty
 manhatty example-config > config.yaml       # edit: datasets, loci, known catalogue, LD, genes, options
 manhatty build config.yaml                  # -> site/index.html + site/datasets/<id>/manhattan.html
 ```
@@ -140,7 +142,7 @@ The screenshots above come from four **public type 2 diabetes GWAS** (GRCh37, Eu
   example data of [LYNXgwas](https://github.com/AlsammanAlsamman/LYNXgwas).
 - **Known / novel:** for this showcase, a locus is "known" when it lies within 500 kb of a Scott 2017 locus. You
   can use any catalogue instead, such as the GWAS Catalog.
-- **Script:** [`examples/t2d/make_t2d_inputs.py`](examples/t2d/make_t2d_inputs.py) writes the manhatty inputs and
+- **Script:** [`examples/t2d/make_t2d_inputs.py`](https://github.com/AlsammanAlsamman/manhatty/blob/main/examples/t2d/make_t2d_inputs.py) writes the manhatty inputs and
   config. The original summary statistics belong to their consortia and are not redistributed here.
 
 ```bash
@@ -199,6 +201,7 @@ site/
   index.html                  main page: every plot as a card, plus a Venns tab
   catalog.js                  list of plots, rebuilt from the dataset folders (`manhatty index site`)
   shared/genes_<build>.js     gene track and karyotype, one per genome build
+  shared/snps/                rsID -> chromosome index for the main page's look-up (written by build / refresh)
   datasets/<id>/
     manhattan.html            the viewer; reads only its own data/ folder
     data/meta.js|json         title, build, numbers, loci (known / novel), LD populations
@@ -228,5 +231,5 @@ here, in manhatty, and a project keeps only its data and its config.
 
 ## License
 
-[MIT](LICENSE). The bundled hg19 reference data (UCSC cytobands, GENCODE genes) keep their own terms; see
+[MIT](https://github.com/AlsammanAlsamman/manhatty/blob/main/LICENSE). The bundled hg19 reference data (UCSC cytobands, GENCODE genes) keep their own terms; see
 [`src/manhatty/resources/hg19/SOURCES.txt`](src/manhatty/resources/hg19/SOURCES.txt).
