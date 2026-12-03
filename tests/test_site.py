@@ -319,7 +319,9 @@ def test_overlap_venn_categories():
 
 def test_cross_loci_lists_every_dataset_sorted(tmp_path):
     import json
+
     import pandas as pd
+
     from manhatty.site import cross_loci
     a = tmp_path / "a.tsv"
     b = tmp_path / "b.tsv"
@@ -371,3 +373,28 @@ def test_overlap_venn_matrix_when_more_than_five_analyses():
     m = v["matrix"]
     assert m["labels"] == list("ABCDEF") and m["n"][0][0] == 2 and m["n"][0][1] == 1 and m["n"][1][0] == 1   # diagonal = own loci
     assert compute_overlap_venn({"id": "t", "sets": sets, "categories": cats[:2]}, loci, {})["matrix"] is None   # 5 analyses: Venn
+
+
+def test_snp_index(tmp_path):
+    """shared/snps/: rsID -> chromosome over every plot's zoomed-in files (rs column or rsID ids); decoded as the main page does."""
+    a = tmp_path / "a.tsv"
+    b = tmp_path / "b.tsv"
+    a.write_text("chr\tpos\tp\tid\n1\t100\t0.01\trs5\n2\t300\t1e-9\trs2000007:A:G\n2\t400\t0.5\trs9\n", encoding="utf-8")
+    b.write_text("chr\tpos\tp\tid\nX\t500\t0.02\trs3000001\n1\t100\t0.03\trs5\n", encoding="utf-8")
+    site = tmp_path / "s"
+    build_site({"detail_p": 0.1, "datasets": [{"id": "a", "sumstats": str(a)}, {"id": "b", "sumstats": str(b)}]}, site)
+    ix = js_value(site / "shared/snps/index.js")
+    assert ix["n"] == 3 and ix["shards"] == [0, 2, 3]   # rs9 has P 0.5 > detail_p: not in the zoomed-in files
+    assert ix["max_p"] == {"a": 0.01, "b": 0.03}
+
+    def chrom(rs):
+        num = int(rs[2:])
+        sh = js_value(site / f"shared/snps/s{num // ix['shard']}.js")
+        v = 0
+        for d, c in zip(sh["r"], sh["c"]):
+            v += d
+            if v == num:
+                return ix["chrs"][ord(c) - 65]
+
+    assert chrom("rs5") == "1" and chrom("rs2000007") == "2" and chrom("rs3000001") == "X"
+    assert "shared/snps/index.js" in (site / "index.html").read_text(encoding="utf-8")

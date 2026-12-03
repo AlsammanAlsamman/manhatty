@@ -307,6 +307,53 @@ def write_index(site: str | Path, title: str | None = None, mirror: list | None 
     return site / "index.html"
 
 
+SNP_SHARD = 1_000_000   # rs numbers per shard of shared/snps/
+
+
+def write_snp_index(site: str | Path) -> Path:
+    """shared/snps/: rsID -> chromosome for every variant of every plot's zoomed-in files (chr<N>.js), so the main page can look up an
+    rsID and read its P in each plot (it then loads that chromosome's file of each plot). Shard k holds rs numbers k*SNP_SHARD ...;
+    within a shard the rs numbers are sorted and delta-coded, the chromosomes are one character each (index into `chrs`)."""
+    site = Path(site)
+    out = site / "shared" / "snps"
+    if out.exists():
+        shutil.rmtree(out)
+    chrs = [str(c) for c in range(1, 23)] + ["X", "Y", "MT"]
+    code = {c: i for i, c in enumerate(chrs)}
+    seen: dict[int, int] = {}
+    max_p = {}
+    for d in sorted((site / "datasets").glob("*/data")):
+        lo = None
+        for f in d.glob("chr*.js"):
+            c = f.stem[3:]
+            if c not in code:
+                continue
+            v = _read_js(f)
+            n = len(v.get("pos", []))
+            if n:
+                lo = min(lo if lo is not None else 10**9, min(v["m"]))
+            for col in ("rs", "id"):
+                for s in v.get(col) or []:
+                    s = str(s)
+                    if s.startswith("rs"):
+                        num = s[2:].split(":")[0]
+                        if num.isdigit():
+                            seen.setdefault(int(num), code[c])
+        max_p[d.parent.name] = float(f"{10 ** (-lo / 100):.2g}") if lo is not None else None
+    if not seen:   # no rsIDs in any plot: no index (the main page then looks up genes and positions only)
+        print("SNP index: no rsIDs in the plots' files, none written", flush=True)
+        return out
+    shards: dict[int, list] = {}
+    for num in sorted(seen):
+        shards.setdefault(num // SNP_SHARD, []).append(num)
+    for k, nums in shards.items():
+        deltas = [nums[0]] + [b - a for a, b in pairwise(nums)]
+        _js(out / f"s{k}.js", f"snps{k}", {"r": deltas, "c": "".join(chr(65 + seen[x]) for x in nums)})
+    _js(out / "index.js", "snpindex", {"shard": SNP_SHARD, "shards": sorted(shards), "chrs": chrs, "n": len(seen), "max_p": max_p})
+    print(f"SNP index: {len(seen):,} rsIDs in {len(shards)} files (shared/snps/)", flush=True)
+    return out
+
+
 def _lead_variant(l: dict) -> dict:
     """gnomAD query for a lead: chr-pos with alleles from a chr:pos:A1:A2 ID, else its rsID."""
     lead = str(l.get("lead", ""))
@@ -564,6 +611,7 @@ def build_site(cfg: dict, site: str | Path | None = None, only: list | None = No
         print("dataset", p.parent.name, "->", p, flush=True)
     if cfg.get("across", True):
         _across(cfg, site, D, ids, spec, loci, opts)
+    write_snp_index(site)
     out = write_index(site, cfg.get("title"), cfg.get("mirror"))
     mirror_site(site)
     return out
@@ -653,6 +701,7 @@ def refresh_site(site: str | Path) -> Path:
     for d in sorted((site / "venns").glob("*/data/venn.js")):
         (d.parent.parent / "venn.html").write_text(vt, encoding="utf-8")
         print(f"venn {d.parent.parent.name}: page code updated", flush=True)
+    write_snp_index(site)
     out = write_index(site)
     mirror_site(site)
     return out

@@ -105,7 +105,7 @@ def main(argv=None) -> int:
         print("written", build_site(cfg, x.site, x.only, x.venns_only, x.across_only))
     elif x.cmd == "add":
         from manhatty.build import DEFAULTS, read_genes
-        from manhatty.site import add_dataset
+        from manhatty.site import add_dataset, write_snp_index
         if not x.sumstats:
             ap.error("add needs --sumstats")
         cols = {k: v for k, v in dict(chr=x.chr_col, pos=x.pos_col, p=x.p_col, id=x.id_col).items() if v}
@@ -114,6 +114,7 @@ def main(argv=None) -> int:
               "tracks": [{"name": t.split("=", 1)[0], "file": t.split("=", 1)[1]} for t in x.track]}
         opts = {k: v for k, v in dict(thin=x.thin, keep_p=x.keep_p, build=x.build).items() if v}
         print("written", add_dataset(x.site, ds, {**DEFAULTS, **opts}, read_genes(x.genes) if x.genes else None))
+        write_snp_index(x.site)
     elif x.cmd == "sync":
         from manhatty.site import mirror_site
         mirror_site(x.site, x.to)
@@ -121,7 +122,8 @@ def main(argv=None) -> int:
         from manhatty.site import refresh_site
         print("written", refresh_site(x.site))
     elif x.cmd == "index":
-        from manhatty.site import write_index
+        from manhatty.site import write_index, write_snp_index
+        write_snp_index(x.site)
         print("written", write_index(x.site, x.title))
     elif x.cmd == "ld":
         from manhatty.site import compute_ld

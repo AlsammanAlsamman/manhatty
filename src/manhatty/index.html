@@ -56,13 +56,30 @@ a.go:hover{border-color:var(--known)}a.go.main{border-color:var(--known);font-we
 .vdesc{border:1.5px solid var(--ink);border-radius:10px;padding:8px 11px;margin:4px 0 8px;color:var(--ink);font-weight:650;font-size:13.5px;line-height:1.45;white-space:pre-line}
 .vdesc:empty{display:none}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:3px}
+.look{position:relative}
+.sug{position:absolute;z-index:20;left:0;top:100%;margin-top:3px;min-width:100%;max-height:330px;overflow:auto;background:var(--card);border:1px solid var(--line);
+ border-radius:9px;box-shadow:0 6px 22px rgba(0,0,0,.16);padding:3px}
+.sug div{padding:4px 9px;border-radius:6px;cursor:pointer;white-space:nowrap;font-size:13px;display:flex;justify-content:space-between;gap:14px}
+.sug div.on,.sug div:hover{background:var(--sel)}.sug small{color:var(--muted);font-size:11.5px}.sug .hd{cursor:default;color:var(--muted);font-size:11.5px}
+.sug .hd:hover{background:none}
+#lkres{margin:0 20px 16px}
+#lkres h2{margin:0 0 2px;font-size:15px}#lkres .x{float:right;border:0;background:none;color:var(--muted);font-size:18px;line-height:1;padding:0 4px}
+#lkres td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+#lkres tr.gw td.num b{color:var(--gws)}#lkres .miss td{color:var(--muted)}
+.tag.known{border-color:var(--known);color:var(--ink)}.tag.novel{border-color:var(--novel);color:var(--ink)}
+.dym a{cursor:pointer;color:var(--known);margin-right:8px}
 </style>
 </head>
 <body>
 <header><h1 id="ttl">Manhattan plots</h1><span class="muted" id="sub"></span></header>
 <nav class="tabs" id="tabs"></nav>
 <section id="tab-plots">
- <div class="bar"><input id="q" placeholder="Search title, build, population, tag…" size="34" autocomplete="off">
+ <div class="bar"><div class="look"><input id="lk" placeholder="Look up an rsID, gene or chr:pos in every plot" size="42" autocomplete="off" spellcheck="false">
+  <div class="sug" id="sug" hidden></div></div><button id="lkgo">Look up</button>
+  <label class="muted" title="gene look-ups: the gene plus this much on each side">gene ± <select id="flank"><option value="0">0</option><option value="10000" selected>10 kb</option>
+  <option value="50000">50 kb</option><option value="250000">250 kb</option></select></label></div>
+ <div id="lkres" class="panel" hidden></div>
+ <div class="bar"><input id="q" placeholder="Filter plots: title, build, population, tag…" size="34" autocomplete="off">
   <select id="sort"><option value="title">Sort: title</option><option value="loci">Sort: most loci</option><option value="novel">Sort: most novel</option><option value="date">Sort: newest</option></select>
   <button id="theme" title="Switch light / dark">◐</button></div>
  <div class="grid" id="grid"></div>
@@ -72,7 +89,7 @@ a.go:hover{border-color:var(--known)}a.go.main{border-color:var(--known);font-we
  <div class="grid" id="vgrid"></div>
 </section>
 <script>
-window.manhatty={_s:{},put(k,v){this._s[k]=v}};
+window.manhatty={_s:{},_u:{},put(k,v){const s=document.currentScript;if(s&&s.dataset.u)this._u[s.dataset.u]=v;else this._s[k]=v}};
 </script>
 <script src="catalog.js"></script>
 <script>
@@ -110,6 +127,95 @@ function mini(cv,d){const r=window.devicePixelRatio||1,w=cv.clientWidth,h=cv.cli
  let i=0;const bw=w/n;ch.forEach((c,k)=>{d.profile[c].forEach(v=>{const m=v/100;x.fillStyle=m>7.3?css('--known'):(k%2?css('--c2'):css('--c1'));x.fillRect(i*bw,Y(m),Math.max(bw,1),h-2-Y(m));i++});i+=3});
  x.strokeStyle=css('--gws');x.setLineDash([3,3]);x.beginPath();x.moveTo(0,Y(7.3));x.lineTo(w,Y(7.3));x.stroke()}
 $('q').oninput=render;$('sort').onchange=render;
+// ---------------------------------------------------------------- look-up: rsID / gene / chr:pos / chr:start-end in every plot
+// data files of different plots use the same keys (chr6, meta), so each is read by its URL (manhatty.put keeps it under the script's data-u)
+const LC=new Map();
+function load(u){if(LC.has(u))return LC.get(u);const pr=new Promise((res,rej)=>{const s=document.createElement('script');s.dataset.u=u;s.src=u;
+ s.onload=()=>{const v=manhatty._u[u];delete manhatty._u[u];s.remove();v===undefined?rej(new Error(u)):res(v)};
+ s.onerror=()=>{s.remove();LC.delete(u);rej(new Error('cannot load '+u))};document.head.appendChild(s)});
+ LC.set(u,pr);if(LC.size>80)LC.delete(LC.keys().next().value);return pr}
+const DS=()=>(C?C.datasets:[]);
+let GL=null,GLP=null,SI=null;   // gene list [name, chr, start, end], SNP index
+function geneList(){if(GLP)return GLP;const fs=[...new Set(DS().map(d=>d.genes_file).filter(Boolean))];
+ GLP=Promise.all(fs.map(f=>load('shared/'+f).catch(()=>({})))).then(gs=>{const m=new Map();
+  gs.forEach(g=>Object.entries(g).forEach(([c,a])=>a.forEach(x=>{const k=x[3].toUpperCase();if(!m.has(k))m.set(k,[x[3],c,x[0],x[1]])})));
+  GL=[...m.values()].sort((a,b)=>a[0].length-b[0].length||a[0].localeCompare(b[0]));return GL});return GLP}
+function snpIndex(){return SI||(SI=load('shared/snps/index.js').catch(()=>null))}
+const mb=x=>(x/1e6).toFixed(2)+' Mb';
+function lev(a,b){if(Math.abs(a.length-b.length)>2)return 9;let p=[...Array(b.length+1).keys()];
+ for(let i=1;i<=a.length;i++){const q=[i];for(let j=1;j<=b.length;j++)q[j]=Math.min(p[j]+1,q[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=q}return p[b.length]}
+function sugFor(q){const u=q.toUpperCase();if(!GL||!u||/^RS\d|^(CHR)?[0-9XYM]+[:_\s]\d/.test(u))return [];
+ const a=[],b=[];for(const g of GL){const n=g[0].toUpperCase();if(n.startsWith(u)){if(a.length<12)a.push(g)}else if(u.length>1&&b.length<12&&n.includes(u))b.push(g)}
+ const r=a.concat(b).slice(0,12);if(r.length)return r;
+ return GL.map(g=>[lev(u,g[0].toUpperCase()),g]).filter(x=>x[0]<=2).sort((x,y)=>x[0]-y[0]).slice(0,8).map(x=>Object.assign([...x[1]],{dym:1}))}
+let SG=[],SGI=-1;
+function showSug(){const q=$('lk').value.trim(),el=$('sug');SG=sugFor(q);SGI=-1;
+ if(!SG.length||(SG.length===1&&SG[0][0].toUpperCase()===q.toUpperCase())){el.hidden=true;return}
+ el.innerHTML=(SG[0].dym?'<div class="hd">no gene starts with that; did you mean</div>':'')+
+  SG.map((g,i)=>`<div data-i="${i}"><b>${esc(g[0])}</b><small>chr${esc(g[1])}:${mb(g[2])}</small></div>`).join('');el.hidden=false}
+function moveSug(d){if($('sug').hidden||!SG.length)return false;SGI=(SGI+d+SG.length)%SG.length;
+ $('sug').querySelectorAll('div[data-i]').forEach(x=>x.classList.toggle('on',+x.dataset.i===SGI));return true}
+$('lk').addEventListener('focus',()=>{geneList().then(()=>{if(document.activeElement===$('lk'))showSug()});snpIndex()});
+$('lk').addEventListener('input',()=>{if(GL)showSug();else geneList().then(showSug)});
+$('lk').addEventListener('keydown',e=>{if(e.key==='ArrowDown'){if(moveSug(1))e.preventDefault()}else if(e.key==='ArrowUp'){if(moveSug(-1))e.preventDefault()}
+ else if(e.key==='Escape'){$('sug').hidden=true}
+ else if(e.key==='Enter'){e.preventDefault();if(!$('sug').hidden&&SGI>=0)$('lk').value=SG[SGI][0];$('sug').hidden=true;lookup()}});
+$('lk').addEventListener('blur',()=>setTimeout(()=>$('sug').hidden=true,150));
+$('sug').addEventListener('mousedown',e=>{const d=e.target.closest('div[data-i]');if(!d)return;e.preventDefault();$('lk').value=SG[+d.dataset.i][0];$('sug').hidden=true;lookup()});
+$('lkgo').onclick=()=>{$('sug').hidden=true;lookup()};$('flank').onchange=()=>{if(!$('lkres').hidden)lookup()};
+function bs(a,x){let lo=0,hi=a.length;while(lo<hi){const m=(lo+hi)>>1;if(a[m]<x)lo=m+1;else hi=m}return lo}
+async function rsChr(rs){const ix=await snpIndex();if(!ix)return {err:'This site has no SNP index (shared/snps/). It is written by <code>manhatty build</code> / <code>manhatty refresh &lt;site folder&gt;</code> when the plots have rsIDs (an <code>id</code> column or <code>rsids:</code> in the config); look up chr:pos instead.'};
+ const num=+rs.slice(2),k=Math.floor(num/ix.shard);if(ix.shards.indexOf(k)<0)return {};
+ const sh=await load('shared/snps/s'+k+'.js');let v=0;for(let i=0;i<sh.r.length;i++){v+=sh.r[i];if(v===num)return {chr:ix.chrs[sh.c.charCodeAt(i)-65]};if(v>num)break}return {}}
+const meta=d=>load('datasets/'+encodeURIComponent(d.id)+'/data/meta.js').catch(()=>({loci:[]}));
+const chrFile=(d,c)=>load('datasets/'+encodeURIComponent(d.id)+'/data/chr'+c+'.js').catch(()=>null);
+const vid=(p,i)=>{const r=p.rs&&p.rs[i],x=p.id&&p.id[i];return [r&&String(r).startsWith('rs')?r:'',x&&x!==r?String(x):'']};
+const plink=(d,h)=>`datasets/${encodeURIComponent(d.id)}/manhattan.html#${encodeURIComponent(h)}`;
+const pm=m=>Math.pow(10,-m/100);
+function locTags(M,c,a,b){return ((M&&M.loci)||[]).filter(l=>l.chr===c&&l.s<=b&&l.e>=a).map(l=>`<span class="tag ${esc(l.status)}" title="locus chr${esc(l.chr)}:${mb(l.s)}–${mb(l.e)}, lead ${esc(l.rsid||l.lead)}, P ${fmtP(l.p)}">${esc(l.gene)}${l.status?' · '+esc(l.status):''}</span>`).join(' ')}
+let LKN=0;
+async function lookup(){const raw=$('lk').value.trim(),q=raw.replace(/,/g,''),R=$('lkres'),me=++LKN;if(!raw){R.hidden=true;return}
+ R.hidden=false;R.innerHTML='<span class="muted">Looking up '+esc(raw)+'…</span>';
+ const ix=await snpIndex(),mx=d=>ix&&ix.max_p&&ix.max_p[d.id]!=null?ix.max_p[d.id]:null;
+ const gws=d=>d.gws||5e-8,head=(t,s)=>`<button class="x" title="Close">×</button><h2>${t}</h2><p class="muted" style="margin:0 0 8px">${s}</p>`;
+ const put=h=>{if(me!==LKN)return;R.innerHTML=h;R.querySelector('.x').onclick=()=>R.hidden=true;
+  R.querySelectorAll('.dym a').forEach(x=>x.onclick=()=>{$('lk').value=x.dataset.g;lookup()});history.replaceState(null,'','#q='+encodeURIComponent(raw))};
+ let m;
+ if(/^rs\d+$/i.test(q)){const rs=q.toLowerCase(),f=await rsChr(rs);
+  if(f.err)return put(head(esc(rs),f.err));
+  if(!f.chr)return put(head(esc(rs),'Not in any plot\'s files (each plot keeps the variants up to its P cut-off).'));
+  const c=f.chr,rows=await Promise.all(DS().map(async d=>{const p=await chrFile(d,c);let i=-1;
+   if(p){if(p.rs)i=p.rs.indexOf(rs);if(i<0&&p.id)i=p.id.findIndex(x=>String(x).split(':')[0].toLowerCase()===rs)}return {d,p,i}}));
+  const hit=rows.find(r=>r.i>=0),P0=hit?hit.p.pos[hit.i]:null;
+  rows.forEach(r=>{if(r.i<0&&r.p&&P0!=null){const j=bs(r.p.pos,P0);if(r.p.pos[j]===P0){let b=j;for(let k=j;k<r.p.pos.length&&r.p.pos[k]===P0;k++)if(r.p.m[k]>r.p.m[b])b=k;r.i=b;r.bypos=1}}});
+  const Ms=await Promise.all(rows.map(r=>meta(r.d)));
+  return put(head(`${esc(rs)} <span class="muted" style="font-weight:400">chr${esc(c)}:${P0!=null?P0.toLocaleString():'?'}</span>`,
+   `P of this variant in every plot${rows.some(r=>r.bypos)?'; ᵖ = no rsID in that plot, matched by position':''}. Red P: genome-wide significant.`)+
+   `<div class="tw"><table><tr><th>Plot</th><th>Variant</th><th>P</th><th>−log₁₀P</th><th>Locus here</th><th></th></tr>`+
+   rows.map((r,k)=>{const d=r.d;if(r.i<0){const x=mx(d);return `<tr class="miss"><td>${esc(d.title)}</td><td colspan="4">not in this plot's files: ${x!=null&&x<1?'P &gt; '+x+' or ':''}not tested</td><td>${P0!=null?`<a class="go" href="${plink(d,'chr'+c+':'+P0)}">open</a>`:''}</td></tr>`}
+    const p=r.p,P=pm(p.m[r.i]),[a,b]=vid(p,r.i);
+    return `<tr class="${P<=gws(d)?'gw':''}"><td>${esc(d.title)}</td><td class="mono">${esc(a||rs)}${r.bypos?' ᵖ':''}${b?' <span class="muted">'+esc(b)+'</span>':''}</td>
+     <td class="num"><b>${fmtP(P)}</b></td><td class="num">${(p.m[r.i]/100).toFixed(2)}</td><td>${locTags(Ms[k],c,p.pos[r.i],p.pos[r.i])}</td>
+     <td><a class="go" href="${plink(d,'chr'+c+':'+p.pos[r.i])}">open</a></td></tr>`}).join('')+'</table></div>')}
+ let c,a,b,title,hash,what;
+ if((m=q.match(/^(?:chr)?([0-9]+|X|Y|MT)[:_\s](\d+)(?:-(\d+))?$/i))){c=m[1].toUpperCase();a=+m[2];b=m[3]?+m[3]:a;title='chr'+c+':'+a.toLocaleString()+(m[3]?'–'+b.toLocaleString():'');
+  hash='chr'+c+':'+a+(m[3]?'-'+b:'');what=m[3]?'Strongest variant of the region in every plot.':'This position in every plot.'}
+ else{await geneList();const g=GL.find(x=>x[0].toUpperCase()===q.toUpperCase());
+  if(!g){const s=sugFor(q);return put(head(esc(raw),'No gene, rsID or position matches.'+(s.length?' <span class="dym">Did you mean: '+s.map(x=>`<a data-g="${esc(x[0])}">${esc(x[0])}</a>`).join('')+'</span>':'')))}
+  const fl=+$('flank').value;c=g[1];a=Math.max(0,g[2]-fl);b=g[3]+fl;title=esc(g[0]);hash=g[0];
+  what=`Strongest variant in ${esc(g[0])} (chr${esc(c)}:${g[2].toLocaleString()}–${g[3].toLocaleString()}${fl?', ± '+fl/1000+' kb':''}) in every plot.`}
+ const rows=await Promise.all(DS().map(async d=>{const p=await chrFile(d,c);let i=-1,n=0;
+  if(p){const lo=bs(p.pos,a),hi=bs(p.pos,b+1);n=hi-lo;for(let k=lo;k<hi;k++)if(i<0||p.m[k]>p.m[i])i=k}return {d,p,i,n}}));
+ const Ms=await Promise.all(rows.map(r=>meta(r.d)));
+ put(head(title+(hash===g0(hash)?` <span class="muted" style="font-weight:400">chr${esc(c)}:${mb(a)}–${mb(b)}</span>`:''),what+' Red P: genome-wide significant.')+
+  `<div class="tw"><table><tr><th>Plot</th><th>Strongest variant</th><th>P</th><th>−log₁₀P</th><th>Variants</th><th>Loci here</th><th></th></tr>`+
+  rows.map((r,k)=>{const d=r.d,L=locTags(Ms[k],c,a,b);if(r.i<0){const x=mx(d);return `<tr class="miss"><td>${esc(d.title)}</td><td colspan="3">no variant${x!=null&&x<1?' with P ≤ '+x:''} here</td><td class="num">0</td><td>${L}</td><td><a class="go" href="${plink(d,hash)}">open</a></td></tr>`}
+   const p=r.p,P=pm(p.m[r.i]),[v,w]=vid(p,r.i);
+   return `<tr class="${P<=gws(d)?'gw':''}"><td>${esc(d.title)}</td><td class="mono">${esc(v||w||'')} <span class="muted">${esc(c)}:${p.pos[r.i].toLocaleString()}</span></td>
+    <td class="num"><b>${fmtP(P)}</b></td><td class="num">${(p.m[r.i]/100).toFixed(2)}</td><td class="num">${r.n.toLocaleString()}</td><td>${L}</td>
+    <td><a class="go" href="${plink(d,hash)}">open</a></td></tr>`}).join('')+'</table></div>')}
+const g0=h=>GL&&GL.some(x=>x[0]===h)?h:null;
+
 // ---------------------------------------------------------------- Venns tab: one card per venns/<id>/ folder
 let VID=null,VKEY=null;
 const GEO={2:{c:[[195,215,140],[325,215,140]],lab:[[110,70,'start'],[410,70,'end']]},
@@ -139,7 +245,8 @@ $('theme').onclick=()=>{const r=document.documentElement,dark=r.dataset.theme?r.
 try{const t=localStorage.getItem('mh-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}
 addEventListener('resize',()=>{if(TAB==='plots')render()});
 render();
-{const h=decodeURIComponent(location.hash.slice(1)).split('/');if(h[0]==='venns'){if(h[1]){location.replace('venns/'+encodeURIComponent(h[1])+'/venn.html'+(h[2]?'#'+encodeURIComponent(h[2]):''));}else setTab('venns')}else setTab('plots')}
+if(location.hash.startsWith('#q=')){setTab('plots');$('lk').value=decodeURIComponent(location.hash.slice(3));lookup()}
+else{const h=decodeURIComponent(location.hash.slice(1)).split('/');if(h[0]==='venns'){if(h[1]){location.replace('venns/'+encodeURIComponent(h[1])+'/venn.html'+(h[2]?'#'+encodeURIComponent(h[2]):''));}else setTab('venns')}else setTab('plots')}
 </script>
 </body>
 </html>
