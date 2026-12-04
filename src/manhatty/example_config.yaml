@@ -24,6 +24,17 @@ rsids: g1000_eur_eas_amr.bim          # optional: rsIDs by chr:pos(+alleles) fro
 tracks:                              # region rows under the plot, for every dataset (chr, start, end[, label, color]; BED works)
   - {name: "ATAC peaks", file: atac_peaks.bed, color: "#7b8693"}
 
+annotations:                         # categories of the plots: colour, group, sort and filter the main page's cards by any of them
+  panel:
+    label: "Reference panel"
+    order: [EUR, EAS, AMR, AFR, other]  # order of the groups and of the colours
+    colors: {EUR: "#257de0"}          # optional; otherwise 8 colour-blind-checked colours in `order`
+    assign: {EUR: [meta_abc], EAS: [meta_abc]}   # values for many plots at once (or per dataset, below); several values allowed
+  analysis: {label: Analysis, order: [meta, single]}
+  access: {label: Data, order: [public, private]}
+  project: Project                   # just a label: values in alphabetical order
+# change them without rebuilding the plots: manhatty build config.yaml --index-only
+
 datasets:
   - id: meta_abc                  # folder name: site/datasets/meta_abc/
     label: "Meta-analysis of studies A, B and C"
@@ -44,6 +55,7 @@ datasets:
     tracks:                          # rows for this dataset only
       - {name: "Credible sets", file: credible_sets.tsv, color: "#7b4fb3"}
     tags: [T2D, meta-analysis]
+    annotations: {analysis: meta, access: private, project: "T2D"}   # + panel from `assign:` above
 
 venns:                               # tab "Venns" on the main page; 2 or 3 sets of loci (plots of this config)
   - id: meta_abc

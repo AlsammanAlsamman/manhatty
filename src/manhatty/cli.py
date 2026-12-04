@@ -51,6 +51,14 @@ def _load_cfg(path):
     return cfg
 
 
+def _ann_args(pairs) -> dict:
+    out: dict = {}
+    for s in pairs:
+        k, _, v = s.partition("=")
+        out.setdefault(k.strip(), []).append(v.strip())
+    return {k: v[0] if len(v) == 1 else v for k, v in out.items()}
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="manhatty", description="Interactive Manhattan plots (zoom, loci, LD, genes) from GWAS summary statistics.")
     ap.add_argument("--version", action="version", version=f"manhatty {__version__}")
@@ -60,6 +68,8 @@ def main(argv=None) -> int:
     b.add_argument("--site", help="output folder (default: `site:` in the config, else manhatty_site)")
     b.add_argument("--only", action="append", metavar="ID", help="rebuild only this dataset (repeat); the others are left as they are")
     b.add_argument("--venns-only", action="store_true", help="recompute the Venns and the main page only (no plot is rebuilt)")
+    b.add_argument("--index-only", action="store_true", help="rewrite the main page only: title and the plots' annotations "
+                   "(`annotations:`), no plot is rebuilt")
     b.add_argument("--across-only", action="store_true", help="recompute only the 'Across datasets' panel of every plot (P, OR, lead "
                    "variant of each locus region in every dataset; cached in <site>/_cache)")
     a = sub.add_parser("add", help="add or replace one dataset in a site")
@@ -68,6 +78,8 @@ def main(argv=None) -> int:
         a.add_argument(f"--{k}")
     a.add_argument("--known-window", type=int, default=500_000)
     a.add_argument("--tag", action="append", default=[])
+    a.add_argument("--ann", action="append", default=[], metavar="KEY=VALUE", help="annotation of the plot on the main page, e.g. "
+                   "panel=EAS, analysis=meta, access=private (repeat; a key given twice gets both values)")
     a.add_argument("--track", action="append", default=[], metavar="NAME=FILE", help="region track (chr, start, end[, label, color]); repeat")
     a.add_argument("--chr-col"), a.add_argument("--pos-col"), a.add_argument("--p-col"), a.add_argument("--id-col")
     a.add_argument("--thin", type=int), a.add_argument("--keep-p", type=float)
@@ -102,7 +114,7 @@ def main(argv=None) -> int:
     elif x.cmd == "build":
         from manhatty.site import build_site
         cfg = _load_cfg(x.config)
-        print("written", build_site(cfg, x.site, x.only, x.venns_only, x.across_only))
+        print("written", build_site(cfg, x.site, x.only, x.venns_only, x.across_only, x.index_only))
     elif x.cmd == "add":
         from manhatty.build import DEFAULTS, read_genes
         from manhatty.site import add_dataset, write_snp_index
@@ -110,7 +122,7 @@ def main(argv=None) -> int:
             ap.error("add needs --sumstats")
         cols = {k: v for k, v in dict(chr=x.chr_col, pos=x.pos_col, p=x.p_col, id=x.id_col).items() if v}
         ds = {"id": x.id, "sumstats": x.sumstats, "loci": x.loci, "known": x.known, "known_window": x.known_window, "ld": x.ld, "build": x.build,
-              "label": x.title, "description": x.description or "", "tags": x.tag, "columns": cols,
+              "label": x.title, "description": x.description or "", "tags": x.tag, "columns": cols, "annotations": _ann_args(x.ann),
               "tracks": [{"name": t.split("=", 1)[0], "file": t.split("=", 1)[1]} for t in x.track]}
         opts = {k: v for k, v in dict(thin=x.thin, keep_p=x.keep_p, build=x.build).items() if v}
         print("written", add_dataset(x.site, ds, {**DEFAULTS, **opts}, read_genes(x.genes) if x.genes else None))

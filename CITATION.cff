@@ -5,8 +5,8 @@ type: software
 authors:
   - family-names: Alsamman
     given-names: Alsamman
-version: 0.2.0
-date-released: 2026-12-03
+version: 0.3.0
+date-released: 2026-12-04
 license: MIT
 repository-code: "https://github.com/AlsammanAlsamman/manhatty"
 keywords:
