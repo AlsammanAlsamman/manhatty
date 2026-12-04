@@ -398,3 +398,72 @@ def test_snp_index(tmp_path):
 
     assert chrom("rs5") == "1" and chrom("rs2000007") == "2" and chrom("rs3000001") == "X"
     assert "shared/snps/index.js" in (site / "index.html").read_text(encoding="utf-8")
+
+
+def test_annotations(tmp_path):
+    """annotations: categories of the plots on the main page, per dataset or by `assign:`; order, colours, undefined keys; --index-only."""
+    a = tmp_path / "a.tsv"
+    a.write_text("chr\tpos\tp\n1\t100\t0.01\n2\t300\t1e-9\n", encoding="utf-8")
+    site = tmp_path / "s"
+    cfg = {"annotations": {"panel": {"label": "Reference panel", "order": ["EUR", "EAS", "AMR"], "colors": {"AMR": "#123456"},
+                                     "assign": {"EAS": ["b", "m"], "EUR": "m"}},
+                           "analysis": "Analysis"},
+           "datasets": [{"id": "a", "sumstats": str(a), "annotations": {"panel": "AMR", "analysis": "single", "access": "public"}},
+                        {"id": "b", "sumstats": str(a), "annotations": {"analysis": "single"}},
+                        {"id": "m", "sumstats": str(a), "annotations": {"analysis": "meta"}}]}
+    build_site(cfg, site)
+    cat = js_value(site / "catalog.js")
+    ann = {d["id"]: d["ann"] for d in cat["datasets"]}
+    assert ann == {"a": {"panel": "AMR", "analysis": "single", "access": "public"}, "b": {"analysis": "single", "panel": "EAS"},
+                   "m": {"analysis": "meta", "panel": ["EAS", "EUR"]}}
+    defs = {d["key"]: d for d in cat["annotations"]}
+    assert list(defs) == ["panel", "analysis", "access"]
+    assert defs["panel"]["values"] == ["EUR", "EAS", "AMR"] and defs["panel"]["colors"] == {"AMR": "#123456"}
+    assert defs["analysis"]["label"] == "Analysis" and defs["analysis"]["values"] == ["meta", "single"]
+    assert defs["access"]["label"] == "Access"
+    # a change of categories: main page only, no plot rebuilt; kept by a later `manhatty index`
+    cfg["datasets"][0]["annotations"] = {"panel": "EUR"}
+    stamp = (site / "datasets/a/data/meta.js").stat().st_mtime_ns
+    main(["build", "--index-only", "--site", str(site), str(_cfg_file(tmp_path, cfg))])
+    assert (site / "datasets/a/data/meta.js").stat().st_mtime_ns == stamp
+    main(["index", str(site)])
+    cat = js_value(site / "catalog.js")
+    assert next(d for d in cat["datasets"] if d["id"] == "a")["ann"] == {"panel": "EUR"}
+    assert [d["key"] for d in cat["annotations"]] == ["panel", "analysis"]
+    with pytest.raises(ValueError, match="no dataset 'zz'"):
+        build_site({**cfg, "annotations": {"panel": {"assign": {"EUR": ["zz"]}}}}, site, index_only=True)
+
+
+def _cfg_file(tmp_path, cfg):
+    import yaml
+    f = tmp_path / "cfg.yaml"
+    f.write_text(yaml.safe_dump(cfg, sort_keys=False), encoding="utf-8")
+    return f
+
+
+def test_all_loci(tmp_path):
+    """shared/loci.js: the loci of every plot merged into shared regions (overlap), with every plot's strongest variant there, significant
+    or not; a new dataset in the config is added to it."""
+    a, b = tmp_path / "a.tsv", tmp_path / "b.tsv"
+    a.write_text("chr\tpos\tp\tbeta\tid\n1\t1000\t1e-10\t0.2\trs1\n1\t1500\t0.01\t0.1\trs2\n2\t5000\t0.3\t0.0\trs3\n", encoding="utf-8")
+    b.write_text("chr\tpos\tp\tbeta\tid\n1\t1000\t0.04\t0.05\trs1\n1\t1500\t1e-9\t-0.3\trs2\n2\t5000\t2e-8\t0.4\trs3\n", encoding="utf-8")
+    la, lb = tmp_path / "la.tsv", tmp_path / "lb.tsv"
+    la.write_text("chr\tstart\tend\tlead_pos\tp\tgene\n1\t900\t1200\t1000\t1e-10\tGA\n", encoding="utf-8")
+    lb.write_text("chr\tstart\tend\tlead_pos\tp\tgene\n1\t1100\t1600\t1500\t1e-9\tGB\n2\t4900\t5100\t5000\t2e-8\tGC\n", encoding="utf-8")
+    site = tmp_path / "s"
+    cfg = {"datasets": [{"id": "a", "sumstats": str(a), "loci": str(la)}, {"id": "b", "sumstats": str(b), "loci": str(lb)}]}
+    build_site(cfg, site)
+    L = js_value(site / "shared/loci.js")
+    assert L["datasets"] == ["a", "b"] and len(L["loci"]) == 2
+    l1, l2 = L["loci"]
+    assert (l1["chr"], l1["s"], l1["e"], l1["gene"]) == ("1", 900, 1600, "GA")   # overlapping regions of a and b: one locus
+    assert l1["v"][0][:2] == [1e-10, round(np.exp(0.2), 4)] and l1["v"][0][3] == "rs1" and l1["v"][0][5] == 1
+    assert l1["v"][1][0] == 1e-9 and l1["v"][1][3] == "rs2" and l1["v"][1][5] == 1
+    assert l2["v"][0][0] == 0.3 and l2["v"][0][5] == 0 and l2["v"][1][0] == 2e-8   # not significant in a: still there
+    c = tmp_path / "c.tsv"
+    c.write_text("chr\tpos\tp\tbeta\tid\n2\t5000\t0.5\t0.01\trs3\n", encoding="utf-8")
+    cfg["datasets"].append({"id": "c", "sumstats": str(c)})
+    build_site(cfg, site, only=["c"])
+    L = js_value(site / "shared/loci.js")
+    assert L["datasets"] == ["a", "b", "c"] and L["loci"][1]["v"][2][0] == 0.5 and L["loci"][0]["v"][2][0] is None
+    assert "shared/loci.js" in (site / "index.html").read_text(encoding="utf-8")

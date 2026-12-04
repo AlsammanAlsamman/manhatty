@@ -280,7 +280,8 @@ def add_dataset(site: str | Path, ds: dict, opts: dict | None = None, genes: dic
             "table_cols": ds.get("table_columns", []), "flag_label": ds.get("flag_label", "Flagged"), "chrlen": chrlen,
             "genes_file": gfile, "genes_label": glabel or "Genes", "cyto_file": cfile, "build_label": refdata.LABELS.get(bkey, build),
             "tracks": [t["name"] for t in tracks], "date": date.today().isoformat(),
-            "max_mlp": int(ss.m.max()) / 100 if len(ss) else 0, "tags": ds.get("tags", []), "loci": loci}
+            "max_mlp": int(ss.m.max()) / 100 if len(ss) else 0, "tags": ds.get("tags", []), "ann": _ann_values(ds.get("annotations")),
+            "loci": loci}
     _js(data / "meta.js", "meta", meta)
     (data / "meta.json").write_text(json.dumps({k: v for k, v in meta.items() if k != "loci"} | {"profile": profile}), encoding="utf-8")
     tpl = resources.files("manhatty").joinpath("viewer.html").read_text(encoding="utf-8")
@@ -289,19 +290,61 @@ def add_dataset(site: str | Path, ds: dict, opts: dict | None = None, genes: dic
     return out / "manhattan.html"
 
 
-def write_index(site: str | Path, title: str | None = None, mirror: list | None = None) -> Path:
-    """catalog.js from every datasets/*/data/meta.json and venns/*/data/venn.json, plus index.html."""
+def _ann_values(a) -> dict:
+    """A dataset's `annotations:` -> {key: value or [values]} as strings (empty values dropped)."""
+    out = {}
+    for k, v in (a or {}).items():
+        vs = [str(x) for x in (v if isinstance(v, (list, tuple)) else [v]) if x is not None and str(x) != ""]
+        if vs:
+            out[str(k)] = vs[0] if len(vs) == 1 else vs
+    return out
+
+
+def _ann_defs(defs, items) -> list:
+    """Config `annotations:` ({key: label} or {key: {label, order, colors}}) -> [{key, label, values, colors}], plus every key used by a dataset
+    but not defined. `values`: the configured order, then the other values in use, alphabetically; `colors`: only those given."""
+    out, seen = [], set()
+    for k, d in (defs or {}).items():
+        d = {"label": d} if isinstance(d, str) else dict(d or {})
+        out.append({"key": str(k), "label": d.get("label") or str(k).replace("_", " ").capitalize(),
+                    "values": [str(x) for x in d.get("order") or []], "colors": {str(a): b for a, b in (d.get("colors") or {}).items()}})
+        seen.add(str(k))
+    for it in items:
+        for k in it.get("ann") or {}:
+            if k not in seen:
+                out.append({"key": k, "label": k.replace("_", " ").capitalize(), "values": [], "colors": {}})
+                seen.add(k)
+    for a in out:
+        used = set()
+        for it in items:
+            x = (it.get("ann") or {}).get(a["key"])
+            used.update([x] if isinstance(x, str) else x or [])
+        a["values"] += sorted(used - set(a["values"]), key=str.lower)
+    return out
+
+
+def write_index(site: str | Path, title: str | None = None, mirror: list | None = None, annotations: dict | None = None,
+                values: dict | None = None) -> Path:
+    """catalog.js from every datasets/*/data/meta.json and venns/*/data/venn.json, plus index.html. annotations: the config's `annotations:`
+    (kept in catalog.json for later `manhatty index` runs); values: {dataset id: its `annotations:`}, written into those plots' meta.json so
+    a change of categories needs no rebuild of the plots."""
     site = Path(site)
     cat_old = site / "catalog.json"
     old = json.loads(cat_old.read_text(encoding="utf-8")) if cat_old.exists() else {}
     old_title = old.get("title")
     mirror = mirror if mirror is not None else old.get("mirror", [])
+    annotations = annotations if annotations is not None else old.get("annotations", {})
     items = []
     for m in sorted((site / "datasets").glob("*/data/meta.json")):
-        items.append(json.loads(m.read_text(encoding="utf-8")))
+        it = json.loads(m.read_text(encoding="utf-8"))
+        if values is not None and it.get("id") in values and _ann_values(values[it["id"]]) != it.get("ann", {}):
+            it["ann"] = _ann_values(values[it["id"]])
+            m.write_text(json.dumps(it), encoding="utf-8")
+        items.append(it)
     venns = [json.loads(m.read_text(encoding="utf-8")) for m in sorted((site / "venns").glob("*/data/venn.json"))]
-    cat = {"title": title or old_title or "Manhattan plots", "date": date.today().isoformat(), "datasets": items, "venns": venns}
-    cat_old.write_text(json.dumps({"title": cat["title"], "mirror": mirror}), encoding="utf-8")
+    cat = {"title": title or old_title or "Manhattan plots", "date": date.today().isoformat(), "datasets": items, "venns": venns,
+           "annotations": _ann_defs(annotations, items)}
+    cat_old.write_text(json.dumps({"title": cat["title"], "mirror": mirror, "annotations": annotations}), encoding="utf-8")
     _js(site / "catalog.js", "catalog", cat)
     (site / "index.html").write_text(resources.files("manhatty").joinpath("index.html").read_text(encoding="utf-8"), encoding="utf-8")
     return site / "index.html"
@@ -435,6 +478,7 @@ def cross_loci(site: Path, D: list, ids: list, loci: dict, labels: dict, rsids=N
             wd["id"] = wd["id"].where(wd["id"].str.fullmatch(r"[ACGT]+:[ACGT]+"), "")
             for (c_, p_, i_), v in zip(sorted(w), read_rsids(rsids, wd)):
                 rs[(c_, p_, i_)] = v
+    write_all_loci(site, ids, loci, res, rs, labels)
     pending = []
     for Y in ids:
         out = site / "datasets" / Y / "data"
@@ -501,11 +545,66 @@ def _across(cfg, site, D, ids, spec, loci, opts) -> None:
     cross_loci(Path(site), D, ids, loci, labels, cfg.get("rsids"), cfg.get("build", ""), cfg.get("gnomad"))
 
 
+def write_all_loci(site: Path, ids: list, loci: dict, res: dict, rs: dict, labels: dict) -> Path:
+    """shared/loci.js for the main page's Loci tab: the loci of every plot merged into shared regions (regions that overlap are one locus),
+    each with the strongest variant of the region in every dataset (P, OR, effect allele, variant), significant or not, from cross_loci's
+    per-region results. Per dataset: [p, or, ea, variant, pos, has] (has: the dataset has a locus of its own in the region)."""
+    regs = sorted(((l["chr"], int(l["s"]), int(l["e"]), i, l) for i in ids for l in loci.get(i) or []),
+                  key=lambda x: (_chr_order(x[0]), x[1], x[2]))
+    groups = []
+    for r in regs:
+        if groups and groups[-1]["chr"] == r[0] and r[1] <= groups[-1]["e"]:
+            g = groups[-1]
+            g["e"] = max(g["e"], r[2])
+        else:
+            g = {"chr": r[0], "s": r[1], "e": r[2], "m": []}
+            groups.append(g)
+        g["m"].append(r)
+    dsi = [X for X in ids if X in res]
+    f = site / "shared" / "loci.js"
+    if not groups:   # no loci in any plot: no Loci tab data
+        f.unlink(missing_ok=True)
+        return f
+    out = []
+    for g in groups:
+        keys = {f"{c}:{s0}:{e0}" for c, s0, e0, _, _ in g["m"]}
+        own = {i for *_, i, _ in g["m"]}
+        vals = []
+        for X in dsi:
+            best = None
+            for k in keys:
+                v = (res.get(X) or {}).get(k)
+                if v and (best is None or v["p"] < best["p"]):
+                    best = v
+            if best is None:
+                vals.append([None, None, "", "", None, int(X in own)])
+                continue
+            snp = best["id"] if best["id"].startswith("rs") else (rs.get((g["chr"], best["pos"], best["id"])) or
+                                                                  f"{g['chr']}:{best['pos']}" + (f":{best['id']}" if best["id"] else ""))
+            vals.append([float(f"{best['p']:.3g}"), best["or"], best["ea"], snp, best["pos"], int(X in own)])
+        top = min((x[4] for x in g["m"]), key=lambda l: l.get("p", 1) if l.get("p") is not None else 1)
+        st = {x[4].get("status") for x in g["m"]}
+        out.append({"chr": g["chr"], "s": g["s"], "e": g["e"], "gene": top.get("gene") or "",
+                    "status": "known" if "known" in st else "novel" if "novel" in st else "", "v": vals})
+    _js(site / "shared" / "loci.js", "allloci", {"datasets": dsi, "labels": [labels.get(X, X) for X in dsi], "loci": out})
+    print(f"loci tab: {len(regs)} loci of {len(dsi)} plots merged into {len(out)} shared regions", flush=True)
+    return site / "shared" / "loci.js"
+
+
+def _chr_order(c) -> int:
+    c = str(c)
+    return int(c) if c.isdigit() else {"X": 23, "Y": 24, "MT": 25, "M": 25}.get(c, 99)
+
+
 def build_site(cfg: dict, site: str | Path | None = None, only: list | None = None, venns_only: bool = False,
-               across_only: bool = False) -> Path:
+               across_only: bool = False, index_only: bool = False) -> Path:
     """Build every dataset of the config, or only the ids in `only` (the other dataset folders are left as they are); `venns:` of the config
-    are recomputed every time (venns_only: nothing else is rebuilt)."""
+    are recomputed every time (venns_only: nothing else is rebuilt). index_only: only the main page (title, annotations of the plots)."""
     site = Path(site or cfg.get("site") or "manhatty_site")
+    if index_only:
+        out = _index(site, cfg)
+        mirror_site(site)
+        return out
     genes = read_genes(cfg["genes"]["file"], cfg["genes"].get("columns")) if cfg.get("genes") else None
     opts = {k: v for k, v in cfg.items() if k in DEFAULTS or k in ("build", "detail_p", "tracks", "known", "known_window", "column_labels", "rsids")}
     opts["genes_label"] = (cfg.get("genes") or {}).get("label")
@@ -596,7 +695,7 @@ def build_site(cfg: dict, site: str | Path | None = None, only: list | None = No
     if venns_only or across_only:
         if across_only:
             _across(cfg, site, D, ids, spec, loci, opts)
-        out = write_index(site, cfg.get("title"), cfg.get("mirror"))
+        out = _index(site, cfg)
         mirror_site(site)
         return out
     for i, d in zip(ids, D):
@@ -612,9 +711,25 @@ def build_site(cfg: dict, site: str | Path | None = None, only: list | None = No
     if cfg.get("across", True):
         _across(cfg, site, D, ids, spec, loci, opts)
     write_snp_index(site)
-    out = write_index(site, cfg.get("title"), cfg.get("mirror"))
+    out = _index(site, cfg)
     mirror_site(site)
     return out
+
+
+def _index(site: Path, cfg: dict) -> Path:
+    """The main page from the config: title, mirrors, annotation categories and every dataset's annotation values."""
+    vals = {_safe_id(d.get("id") or d.get("key") or Path(d["sumstats"]).name.split(".")[0]): dict(_ann_values(d.get("annotations")))
+            for d in cfg.get("datasets", [])}
+    defs = cfg.get("annotations") or {}
+    for k, d in defs.items():   # `assign: {value: [dataset ids]}` under an annotation: values set in one place instead of per dataset
+        for v, members in ((d or {}).get("assign") or {} if isinstance(d, dict) else {}).items():
+            for i in [members] if isinstance(members, str) else members:
+                if i not in vals:
+                    raise ValueError(f"annotations: {k}: {v}: no dataset {i!r} in the config")
+                old = vals[i].get(k)
+                vals[i][k] = str(v) if old is None else (old if isinstance(old, list) else [old]) + [str(v)]
+    return write_index(site, cfg.get("title"), cfg.get("mirror"), {k: {x: y for x, y in d.items() if x != "assign"} if isinstance(d, dict) else d
+                                                                   for k, d in defs.items()}, vals)
 
 
 def compute_ld(loci_files, panels: dict, out, window_kb: int = 500, plink: str = "plink", loci_columns=None, where=None,

@@ -68,6 +68,34 @@ a.go:hover{border-color:var(--known)}a.go.main{border-color:var(--known);font-we
 #lkres tr.gw td.num b{color:var(--gws)}#lkres .miss td{color:var(--muted)}
 .tag.known{border-color:var(--known);color:var(--ink)}.tag.novel{border-color:var(--novel);color:var(--ink)}
 .dym a{cursor:pointer;color:var(--known);margin-right:8px}
+a.card{position:relative;border-left-width:5px}a.card.picked{border-color:var(--known);box-shadow:0 0 0 2px var(--sel)}
+.pick{position:absolute;top:10px;right:10px;width:22px;height:22px;border:1.5px solid var(--line);border-radius:6px;background:var(--card);
+ display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;color:var(--card);cursor:pointer}
+.pick:hover{border-color:var(--known)}a.card.picked .pick{background:var(--known);border-color:var(--known)}
+.card h2{padding-right:28px}
+.anns{display:flex;flex-wrap:wrap;gap:6px}
+.tag.a{background:none}.tag.a small{color:var(--muted);margin-right:4px}
+.abar{display:flex;flex-direction:column;gap:2px;padding:0 20px 8px}
+.arow{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.arow>b{font-size:12px;font-weight:600;color:var(--ink2);min-width:118px}
+.arow .chip{display:inline-flex;align-items:center;gap:5px}.arow .chip small{color:var(--muted);font-size:11px}.arow .chip.on small{color:inherit;opacity:.75}
+.arow .chip.zero{opacity:.45}
+.selbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:0 20px 12px;font-size:13px}
+.selbar button.on{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.ghead{margin:4px 20px 8px;font-size:14px;font-weight:650;display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line);padding-bottom:5px}
+.ghead small{color:var(--muted);font-weight:400}
+.legend.cl{padding:0 20px 10px;margin:0}
+#lplot{position:relative;margin:0 20px 12px}#lplot svg{width:100%;display:block}
+#lplot .gl text{font-size:10.5px;cursor:pointer}#lplot .gl:hover text{text-decoration:underline;font-weight:650}#lplot .pt.on{stroke:var(--ink);stroke-width:2.5}
+#lplot .pt{cursor:pointer}#lplot .pt:hover{stroke:var(--ink);stroke-width:2}
+.tip{position:absolute;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:12px;
+ box-shadow:0 4px 14px rgba(0,0,0,.15);white-space:nowrap;z-index:10}
+#ltab{margin:0 20px 30px;padding:0}#ltab .tw{max-height:70vh}
+#ltab table{font-size:12px;width:auto;min-width:100%}#ltab td,#ltab th{white-space:nowrap}
+#ltab th.ds{writing-mode:vertical-rl;transform:rotate(180deg);font-weight:500;max-height:190px;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom;padding:6px 3px}
+#ltab .stk{position:sticky;left:0;background:var(--card);z-index:1}#ltab th.stk{z-index:3}
+#ltab td.pv{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}#ltab td.pv.sg{color:var(--ink)}#ltab td.pv.gw{color:var(--gws);font-weight:650}
+#ltab td.pv.own{box-shadow:inset 0 -2px 0 var(--known)}#ltab td.or{color:var(--ink2);font-variant-numeric:tabular-nums;border-right:1px solid var(--line)}
+#ltab tr.hl td{background:var(--sel)}
 </style>
 </head>
 <body>
@@ -81,8 +109,20 @@ a.go:hover{border-color:var(--known)}a.go.main{border-color:var(--known);font-we
  <div id="lkres" class="panel" hidden></div>
  <div class="bar"><input id="q" placeholder="Filter plots: title, build, population, tag…" size="34" autocomplete="off">
   <select id="sort"><option value="title">Sort: title</option><option value="loci">Sort: most loci</option><option value="novel">Sort: most novel</option><option value="date">Sort: newest</option></select>
+  <span id="annsel"></span>
   <button id="theme" title="Switch light / dark">◐</button></div>
- <div class="grid" id="grid"></div>
+ <div class="abar" id="abar"></div>
+ <div class="selbar" id="selbar"></div>
+ <div class="legend cl" id="clegend"></div>
+ <div id="grid"></div>
+</section>
+<section id="tab-loci" hidden>
+ <div class="bar"><input id="lq" placeholder="Filter loci: gene, chr, rsID…" size="30" autocomplete="off">
+  <label class="muted">Show loci with P ≤ <select id="lthr"><option value="5e-8" selected>5×10⁻⁸ in a plot</option><option value="1e-5">10⁻⁵</option><option value="1">any</option></select></label>
+  <label class="muted"><input type="checkbox" id="lor" checked> OR columns</label><button id="ltsv">Download TSV</button>
+  <span class="muted" id="lsub"></span></div>
+ <div id="lplot"></div>
+ <div class="panel" id="ltab"></div>
 </section>
 <section id="tab-venns" hidden>
  <div class="bar"><input id="vq" placeholder="Search Venns…" size="30" autocomplete="off"></div>
@@ -100,33 +140,90 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 function fmt(v){return typeof v==='number'?v.toLocaleString():esc(v)}
 const fmtP=p=>p==null||isNaN(p)?'–':(p<1e-3?p.toExponential(1).replace('e','×10^').replace(/\^(-?)(\d+)/,(m,s,d)=>'⁻'.repeat(s?1:0)+[...d].map(x=>'⁰¹²³⁴⁵⁶⁷⁸⁹'[x]).join('')):p.toPrecision(2));
 // ---------------------------------------------------------------- tabs (#plots, #venns/<id>/<key>)
-const TABS=[['plots','Manhattan plots',C?C.datasets.length:0],['venns','Venns',V.length]];
+const TABS=[['plots','Manhattan plots',C?C.datasets.length:0],['loci','Loci',''],['venns','Venns',V.length]];
 let TAB='plots';
 function setTab(t,push){TAB=t;$('tabs').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
  TABS.forEach(x=>$('tab-'+x[0]).hidden=x[0]!==t);if(push)history.replaceState(null,'','#'+t);
- if(t==='venns')renderVenn();else render()}
+ if(t==='venns')renderVenn();else if(t==='loci')renderLoci();else render()}
 $('tabs').innerHTML=TABS.map(t=>`<button data-t="${t[0]}">${t[1]}<span class="cnt">${t[2]}</span></button>`).join('');
 $('tabs').onclick=e=>{const b=e.target.closest('button');if(b)setTab(b.dataset.t,true)};
 // ---------------------------------------------------------------- plots tab
-function render(){
- const g=$('grid');if(!C){g.innerHTML='<div class="empty">No catalog.js next to this page. Run <code>manhatty index &lt;site folder&gt;</code>.</div>';return}
- $('ttl').textContent=C.title;document.title=C.title;$('sub').textContent=`${C.datasets.length} plot${C.datasets.length===1?'':'s'} · ${V.length} Venn${V.length===1?'':'s'} · updated ${C.date} · made with manhatty`;
- const q=$('q').value.trim().toLowerCase().split(/\s+/).filter(Boolean),s=$('sort').value;
- let L=C.datasets.filter(d=>{const h=JSON.stringify([d.title,d.description,d.build,d.populations,d.tags,d.id]).toLowerCase();return q.every(w=>h.includes(w))});
- L.sort((a,b)=>s==='loci'?b.n_loci-a.n_loci:s==='novel'?b.n_novel-a.n_novel:s==='date'?String(b.date).localeCompare(a.date):a.title.localeCompare(b.title));
- g.innerHTML=L.map(d=>`<a class="card" href="datasets/${encodeURIComponent(d.id)}/manhattan.html"><h2>${esc(d.title)}</h2>
-  ${d.description?`<p>${esc(d.description)}</p>`:''}<canvas class="mini" data-id="${esc(d.id)}"></canvas>
+// annotations (catalog.annotations: [{key, label, values, colors}], each plot's meta `ann`: {key: value or [values]}) colour, group, sort and
+// filter the cards; plots can be selected (the look-up then covers the selection only). The view is kept per site in localStorage.
+const A=(C&&C.annotations)||[];
+const PAL={light:['#257de0','#f47230','#00b894','#f2a600','#ee7fac','#008a17','#6a4ce2','#ec4647'],dark:['#338ced','#e76624','#00a888','#d28e05','#e24d8b','#0aac23','#9887ef','#eb6263']};
+const isDark=()=>{const r=document.documentElement;return r.dataset.theme?r.dataset.theme==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
+const annDef=k=>A.find(a=>a.key===k);
+const annVals=(d,k)=>{const v=(d.ann||{})[k];return v==null?[]:Array.isArray(v)?v:[v]};
+function annColor(a,v){if(a.colors&&a.colors[v])return a.colors[v];const i=a.values.indexOf(v);return i>=0&&i<8?PAL[isDark()?'dark':'light'][i]:css('--muted')}
+const annRank=(a,d)=>{const v=annVals(d,a.key);return v.length?Math.min(...v.map(x=>{const i=a.values.indexOf(x);return i<0?999:i})):1e4};
+const VSTORE='mh-view-'+((C&&C.title)||'');
+let VW={color:A.length?A[0].key:'',group:'',f:{},sel:[],only:false};
+try{const o=JSON.parse(localStorage.getItem(VSTORE)||'null');if(o)VW=Object.assign(VW,o)}catch(e){}
+VW.sel=VW.sel.filter(i=>C&&C.datasets.some(d=>d.id===i));if(VW.color&&!annDef(VW.color))VW.color='';if(VW.group&&!annDef(VW.group))VW.group='';
+Object.keys(VW.f).forEach(k=>{if(!annDef(k))delete VW.f[k]});
+if(VW.sort)$('sort').value=VW.sort;
+const save=()=>{VW.sort=$('sort').value;try{localStorage.setItem(VSTORE,JSON.stringify(VW))}catch(e){}};
+if(A.length){
+ $('sort').insertAdjacentHTML('beforeend',A.map(a=>`<option value="a:${esc(a.key)}">Sort: ${esc(a.label)}</option>`).join(''));if(VW.sort)$('sort').value=VW.sort;
+ const opts=sel=>'<option value="">none</option>'+A.map(a=>`<option value="${esc(a.key)}"${sel===a.key?' selected':''}>${esc(a.label)}</option>`).join('');
+ $('annsel').innerHTML=`<label class="muted">Colour <select id="acol">${opts(VW.color)}</select></label> <label class="muted">Group <select id="agrp">${opts(VW.group)}</select></label>`;
+ $('acol').onchange=()=>{VW.color=$('acol').value;save();render()};$('agrp').onchange=()=>{VW.group=$('agrp').value;save();render()}}
+// plots passing the text box and the annotation filters (within an annotation: any of the chosen values; across annotations: all)
+function passes(d,skip){const q=$('q').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+ const h=JSON.stringify([d.title,d.description,d.build,d.populations,d.tags,d.id,d.ann]).toLowerCase();if(!q.every(w=>h.includes(w)))return false;
+ return Object.entries(VW.f).every(([k,vs])=>k===skip||!vs.length||annVals(d,k).some(v=>vs.indexOf(v)>=0))}
+function ordered(L){const s=$('sort').value,a=s.startsWith('a:')?annDef(s.slice(2)):null;
+ return L.slice().sort((x,y)=>a?annRank(a,x)-annRank(a,y)||x.title.localeCompare(y.title):s==='loci'?y.n_loci-x.n_loci:s==='novel'?y.n_novel-x.n_novel:
+  s==='date'?String(y.date).localeCompare(x.date):x.title.localeCompare(y.title))}
+const shown=()=>ordered(C?C.datasets.filter(d=>passes(d)&&(!VW.only||VW.sel.indexOf(d.id)>=0)):[]);
+function card(d){const ca=annDef(VW.color),cv=ca?annVals(d,ca.key):[],on=VW.sel.indexOf(d.id)>=0;
+ const stripe=ca?(cv.length?annColor(ca,cv[0]):'var(--line)'):'var(--line)';
+ return `<a class="card${on?' picked':''}" style="border-left-color:${stripe}" href="datasets/${encodeURIComponent(d.id)}/manhattan.html">
+  <span class="pick" data-id="${esc(d.id)}" title="${on?'Remove from':'Add to'} the selection" role="checkbox" aria-checked="${on}">✓</span><h2>${esc(d.title)}</h2>
+  ${d.description?`<p>${esc(d.description)}</p>`:''}
+  ${A.some(a=>annVals(d,a.key).length)?`<div class="anns">${A.map(a=>annVals(d,a.key).map(v=>`<span class="tag a" title="${esc(a.label)}: ${esc(v)}">${a.key===VW.color?`<span class="dot" style="background:${annColor(a,v)}"></span>`:''}<small>${esc(a.label)}</small>${esc(v)}</span>`).join('')).join('')}</div>`:''}
+  <canvas class="mini" data-id="${esc(d.id)}"></canvas>
   <div class="tags">${(d.stats||[]).map(t=>`<span class="tag">${fmt(t[0])} ${esc(t[1])}</span>`).join('')}
    <span class="tag">${d.n_loci} loci</span><span class="tag k">${d.n_known} known</span><span class="tag n">${d.n_novel} novel</span>
    ${d.build_label||d.build?`<span class="tag">${esc(d.build_label||d.build)}</span>`:''}${(d.ld_pops||[]).length?`<span class="tag">LD: ${esc(d.ld_pops.join(', '))}</span>`:''}
-   ${(d.tags||[]).map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div><p class="muted">${esc(d.date)} · ${esc(d.id)}</p></a>`).join('')||'<div class="empty">No plot matches.</div>';
+   ${(d.tags||[]).map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div><p class="muted">${esc(d.date)} · ${esc(d.id)}</p></a>`}
+function render(){
+ const g=$('grid');if(!C){g.innerHTML='<div class="empty">No catalog.js next to this page. Run <code>manhatty index &lt;site folder&gt;</code>.</div>';return}
+ $('ttl').textContent=C.title;document.title=C.title;$('sub').textContent=`${C.datasets.length} plot${C.datasets.length===1?'':'s'} · ${V.length} Venn${V.length===1?'':'s'} · updated ${C.date} · made with manhatty`;
+ // filter chips: counts are of the plots the other filters leave
+ $('abar').innerHTML=A.map(a=>{const f=VW.f[a.key]||[],base=C.datasets.filter(d=>passes(d,a.key)),dot=a.key===VW.color;
+  return `<div class="arow"><b>${esc(a.label)}</b>${a.values.map(v=>{const n=base.filter(d=>annVals(d,a.key).indexOf(v)>=0).length;
+   return `<span class="chip${f.indexOf(v)>=0?' on':''}${n?'':' zero'}" data-k="${esc(a.key)}" data-v="${esc(v)}">${dot?`<span class="dot" style="background:${annColor(a,v)}"></span>`:''}${esc(v)}<small>${n}</small></span>`}).join('')}
+   ${f.length?`<span class="chip" data-k="${esc(a.key)}" data-clear="1">× clear</span>`:''}</div>`}).join('');
+ const L=shown(),ns=VW.sel.length;
+ $('selbar').innerHTML=`<span class="muted">${L.length} of ${C.datasets.length} plots shown${ns?` · <b style="color:var(--ink)">${ns} selected</b> (the look-up covers the selection)`:' · tick plots to select them'}</span>
+  <button id="sshow" title="Select every plot shown">Select shown</button>${ns?`<button id="sonly" class="${VW.only?'on':''}">Selected only</button><button id="sclr">Clear selection</button>`:''}`;
+ const ca=annDef(VW.color);
+ $('clegend').innerHTML=ca?`<span><b style="color:var(--ink2)">${esc(ca.label)}:</b></span>`+ca.values.map(v=>`<span><i style="background:${annColor(ca,v)}"></i>${esc(v)}</span>`).join('')+
+  (C.datasets.some(d=>!annVals(d,ca.key).length)?`<span><i style="background:var(--line)"></i>not set</span>`:''):'';
+ const ga=annDef(VW.group);
+ if(!L.length)g.innerHTML='<div class="empty">No plot matches.</div>';
+ else if(!ga)g.innerHTML=`<div class="grid">${L.map(card).join('')}</div>`;
+ else{const grp=new Map();L.slice().sort((x,y)=>annRank(ga,x)-annRank(ga,y)).forEach(d=>{const k=annVals(d,ga.key).join(' + ');if(!grp.has(k))grp.set(k,[]);grp.get(k).push(d)});
+  g.innerHTML=[...grp].map(([k,ds])=>{const v=annVals(ds[0],ga.key);
+   return `<h3 class="ghead">${v.map(x=>`<span class="dot" style="background:${annColor(ga,x)}"></span>`).join('')}${k?esc(k):'<span class="muted">'+esc(ga.label)+' not set</span>'} <small>${ds.length} plot${ds.length===1?'':'s'}</small></h3>
+    <div class="grid">${ordered(ds).map(card).join('')}</div>`}).join('')}
  g.querySelectorAll('canvas').forEach(cv=>mini(cv,C.datasets.find(d=>d.id===cv.dataset.id)))}
+$('abar').onclick=e=>{const c=e.target.closest('.chip');if(!c)return;const k=c.dataset.k;
+ if(c.dataset.clear)delete VW.f[k];else{const f=VW.f[k]||(VW.f[k]=[]),i=f.indexOf(c.dataset.v);i<0?f.push(c.dataset.v):f.splice(i,1);if(!f.length)delete VW.f[k]}
+ save();render()};
+$('grid').addEventListener('click',e=>{const b=e.target.closest('.pick');if(!b)return;e.preventDefault();e.stopPropagation();const i=VW.sel.indexOf(b.dataset.id);
+ i<0?VW.sel.push(b.dataset.id):VW.sel.splice(i,1);if(!VW.sel.length)VW.only=false;save();render();if(!$('lkres').hidden)lookup()});
+$('selbar').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.id==='sshow')shown().forEach(d=>{if(VW.sel.indexOf(d.id)<0)VW.sel.push(d.id)});else if(b.id==='sonly')VW.only=!VW.only;else if(b.id==='sclr'){VW.sel=[];VW.only=false}
+ save();render();if(!$('lkres').hidden)lookup()};
 function mini(cv,d){const r=window.devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;cv.width=w*r;cv.height=h*r;const x=cv.getContext('2d');x.scale(r,r);
  const ch=Object.keys(d.profile).sort((a,b)=>(isNaN(+a)?99:+a)-(isNaN(+b)?99:+b));const n=ch.reduce((s,c)=>s+d.profile[c].length+3,0);
  let mx=8;ch.forEach(c=>d.profile[c].forEach(v=>mx=Math.max(mx,v/100)));const fy=v=>v<=20?v:20+12*Math.log10(1+(v-20)/8),Y=v=>h-2-fy(v)/fy(mx)*(h-6);
  let i=0;const bw=w/n;ch.forEach((c,k)=>{d.profile[c].forEach(v=>{const m=v/100;x.fillStyle=m>7.3?css('--known'):(k%2?css('--c2'):css('--c1'));x.fillRect(i*bw,Y(m),Math.max(bw,1),h-2-Y(m));i++});i+=3});
  x.strokeStyle=css('--gws');x.setLineDash([3,3]);x.beginPath();x.moveTo(0,Y(7.3));x.lineTo(w,Y(7.3));x.stroke()}
-$('q').oninput=render;$('sort').onchange=render;
+$('q').oninput=render;$('sort').onchange=()=>{save();render()};
 // ---------------------------------------------------------------- look-up: rsID / gene / chr:pos / chr:start-end in every plot
 // data files of different plots use the same keys (chr6, meta), so each is read by its URL (manhatty.put keeps it under the script's data-u)
 const LC=new Map();
@@ -134,7 +231,9 @@ function load(u){if(LC.has(u))return LC.get(u);const pr=new Promise((res,rej)=>{
  s.onload=()=>{const v=manhatty._u[u];delete manhatty._u[u];s.remove();v===undefined?rej(new Error(u)):res(v)};
  s.onerror=()=>{s.remove();LC.delete(u);rej(new Error('cannot load '+u))};document.head.appendChild(s)});
  LC.set(u,pr);if(LC.size>80)LC.delete(LC.keys().next().value);return pr}
-const DS=()=>(C?C.datasets:[]);
+const DS=()=>VW.sel.length?ordered(C.datasets.filter(d=>VW.sel.indexOf(d.id)>=0)):shown();
+const scope=()=>{const n=DS().length,N=C.datasets.length;return VW.sel.length?` In the ${n} selected plot${n===1?'':'s'}.`:n<N?` In the ${n} of ${N} plots shown.`:''};
+const ptitle=d=>{const a=annDef(VW.color),v=a?annVals(d,a.key):[];return v.map(x=>`<span class="dot" title="${esc(a.label)}: ${esc(x)}" style="background:${annColor(a,x)}"></span>`).join('')+esc(d.title)};
 let GL=null,GLP=null,SI=null;   // gene list [name, chr, start, end], SNP index
 function geneList(){if(GLP)return GLP;const fs=[...new Set(DS().map(d=>d.genes_file).filter(Boolean))];
  GLP=Promise.all(fs.map(f=>load('shared/'+f).catch(()=>({})))).then(gs=>{const m=new Map();
@@ -190,11 +289,11 @@ async function lookup(){const raw=$('lk').value.trim(),q=raw.replace(/,/g,''),R=
   rows.forEach(r=>{if(r.i<0&&r.p&&P0!=null){const j=bs(r.p.pos,P0);if(r.p.pos[j]===P0){let b=j;for(let k=j;k<r.p.pos.length&&r.p.pos[k]===P0;k++)if(r.p.m[k]>r.p.m[b])b=k;r.i=b;r.bypos=1}}});
   const Ms=await Promise.all(rows.map(r=>meta(r.d)));
   return put(head(`${esc(rs)} <span class="muted" style="font-weight:400">chr${esc(c)}:${P0!=null?P0.toLocaleString():'?'}</span>`,
-   `P of this variant in every plot${rows.some(r=>r.bypos)?'; ᵖ = no rsID in that plot, matched by position':''}. Red P: genome-wide significant.`)+
+   `P of this variant in every plot${rows.some(r=>r.bypos)?'; ᵖ = no rsID in that plot, matched by position':''}. Red P: genome-wide significant.`+scope())+
    `<div class="tw"><table><tr><th>Plot</th><th>Variant</th><th>P</th><th>−log₁₀P</th><th>Locus here</th><th></th></tr>`+
-   rows.map((r,k)=>{const d=r.d;if(r.i<0){const x=mx(d);return `<tr class="miss"><td>${esc(d.title)}</td><td colspan="4">not in this plot's files: ${x!=null&&x<1?'P &gt; '+x+' or ':''}not tested</td><td>${P0!=null?`<a class="go" href="${plink(d,'chr'+c+':'+P0)}">open</a>`:''}</td></tr>`}
+   rows.map((r,k)=>{const d=r.d;if(r.i<0){const x=mx(d);return `<tr class="miss"><td>${ptitle(d)}</td><td colspan="4">not in this plot's files: ${x!=null&&x<1?'P &gt; '+x+' or ':''}not tested</td><td>${P0!=null?`<a class="go" href="${plink(d,'chr'+c+':'+P0)}">open</a>`:''}</td></tr>`}
     const p=r.p,P=pm(p.m[r.i]),[a,b]=vid(p,r.i);
-    return `<tr class="${P<=gws(d)?'gw':''}"><td>${esc(d.title)}</td><td class="mono">${esc(a||rs)}${r.bypos?' ᵖ':''}${b?' <span class="muted">'+esc(b)+'</span>':''}</td>
+    return `<tr class="${P<=gws(d)?'gw':''}"><td>${ptitle(d)}</td><td class="mono">${esc(a||rs)}${r.bypos?' ᵖ':''}${b?' <span class="muted">'+esc(b)+'</span>':''}</td>
      <td class="num"><b>${fmtP(P)}</b></td><td class="num">${(p.m[r.i]/100).toFixed(2)}</td><td>${locTags(Ms[k],c,p.pos[r.i],p.pos[r.i])}</td>
      <td><a class="go" href="${plink(d,'chr'+c+':'+p.pos[r.i])}">open</a></td></tr>`}).join('')+'</table></div>')}
  let c,a,b,title,hash,what;
@@ -207,14 +306,77 @@ async function lookup(){const raw=$('lk').value.trim(),q=raw.replace(/,/g,''),R=
  const rows=await Promise.all(DS().map(async d=>{const p=await chrFile(d,c);let i=-1,n=0;
   if(p){const lo=bs(p.pos,a),hi=bs(p.pos,b+1);n=hi-lo;for(let k=lo;k<hi;k++)if(i<0||p.m[k]>p.m[i])i=k}return {d,p,i,n}}));
  const Ms=await Promise.all(rows.map(r=>meta(r.d)));
- put(head(title+(hash===g0(hash)?` <span class="muted" style="font-weight:400">chr${esc(c)}:${mb(a)}–${mb(b)}</span>`:''),what+' Red P: genome-wide significant.')+
+ put(head(title+(hash===g0(hash)?` <span class="muted" style="font-weight:400">chr${esc(c)}:${mb(a)}–${mb(b)}</span>`:''),what+' Red P: genome-wide significant.'+scope())+
   `<div class="tw"><table><tr><th>Plot</th><th>Strongest variant</th><th>P</th><th>−log₁₀P</th><th>Variants</th><th>Loci here</th><th></th></tr>`+
-  rows.map((r,k)=>{const d=r.d,L=locTags(Ms[k],c,a,b);if(r.i<0){const x=mx(d);return `<tr class="miss"><td>${esc(d.title)}</td><td colspan="3">no variant${x!=null&&x<1?' with P ≤ '+x:''} here</td><td class="num">0</td><td>${L}</td><td><a class="go" href="${plink(d,hash)}">open</a></td></tr>`}
+  rows.map((r,k)=>{const d=r.d,L=locTags(Ms[k],c,a,b);if(r.i<0){const x=mx(d);return `<tr class="miss"><td>${ptitle(d)}</td><td colspan="3">no variant${x!=null&&x<1?' with P ≤ '+x:''} here</td><td class="num">0</td><td>${L}</td><td><a class="go" href="${plink(d,hash)}">open</a></td></tr>`}
    const p=r.p,P=pm(p.m[r.i]),[v,w]=vid(p,r.i);
-   return `<tr class="${P<=gws(d)?'gw':''}"><td>${esc(d.title)}</td><td class="mono">${esc(v||w||'')} <span class="muted">${esc(c)}:${p.pos[r.i].toLocaleString()}</span></td>
+   return `<tr class="${P<=gws(d)?'gw':''}"><td>${ptitle(d)}</td><td class="mono">${esc(v||w||'')} <span class="muted">${esc(c)}:${p.pos[r.i].toLocaleString()}</span></td>
     <td class="num"><b>${fmtP(P)}</b></td><td class="num">${(p.m[r.i]/100).toFixed(2)}</td><td class="num">${r.n.toLocaleString()}</td><td>${L}</td>
     <td><a class="go" href="${plink(d,hash)}">open</a></td></tr>`}).join('')+'</table></div>')}
 const g0=h=>GL&&GL.some(x=>x[0]===h)?h:null;
+
+// ---------------------------------------------------------------- Loci tab (shared/loci.js): the loci of every plot merged into shared
+// regions; per region the strongest variant in every plot (P, OR), significant or not. Columns: the plots of the Plots tab (its filters and
+// selection); best P = the strongest of those plots; a locus is listed when one of them reaches the threshold.
+let AL=null,ALP=null,LSEL=-1;
+function allLoci(){return ALP||(ALP=load('shared/loci.js').then(v=>{AL=v;return v}).catch(()=>null))}
+allLoci().then(v=>{const b=$('tabs').querySelector('[data-t="loci"] .cnt');if(b)b.textContent=v?v.loci.length:'–'});
+function lociRows(){const ds=DS(),ix=ds.map(d=>AL.datasets.indexOf(d.id)),thr=+$('lthr').value,q=$('lq').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+ const R=[];AL.loci.forEach((l,n)=>{let b=-1;ix.forEach((j,k)=>{const v=j>=0?l.v[j]:null;if(v&&v[0]!=null&&(b<0||v[0]<l.v[ix[b]][0]))b=k});if(b<0)return;
+  const best=l.v[ix[b]];if(best[0]>thr)return;
+  const h=(l.gene+' chr'+l.chr+' '+l.chr+':'+l.s+' '+ix.map(j=>j>=0&&l.v[j]?l.v[j][3]:'').join(' ')).toLowerCase();if(!q.every(w=>h.includes(w)))return;
+  R.push({n,l,best,bd:ds[b],ngw:ix.filter((j,k)=>j>=0&&l.v[j][0]!=null&&l.v[j][0]<=(ds[k].gws||5e-8)).length})});return {ds,ix,R}}
+const fmtOR=o=>o==null?'':(+o).toFixed(2);
+function renderLoci(){const T=$('ltab'),P=$('lplot');
+ if(!AL){T.innerHTML='<div class="empty">Loading…</div>';allLoci().then(v=>{if(v)renderLoci();else{P.innerHTML='';T.innerHTML='<div class="empty">No <code>shared/loci.js</code> yet: it is written by <code>manhatty build config.yaml</code> (or <code>--across-only</code>) from the loci of every plot.</div>'}});return}
+ const {ds,ix,R}=lociRows(),orc=$('lor').checked,ca=annDef(VW.color);
+ $('lsub').textContent=`${R.length} shared loci · ${ds.length} plot${ds.length===1?'':'s'}${ds.length<C.datasets.length?' (the plots shown in the Plots tab)':''} · underlined P: the plot has a locus of its own here`;
+ // genome plot: one point per locus at its best P
+ const ref=C.datasets.find(d=>d.chrlen)||{},cl=ref.chrlen||{},CH=Object.keys(cl).filter(c=>/^\d+$|^X$/.test(c)).sort((a,b)=>(isNaN(+a)?23:+a)-(isNaN(+b)?23:+b));
+ const W=P.clientWidth||1000,H=260,ml=38,mB=22,off={};let tot=0;CH.forEach(c=>{off[c]=tot;tot+=cl[c]});
+ const mx=Math.max(10,...R.map(r=>-Math.log10(Math.max(r.best[0],1e-300)))),fy=v=>v<=20?v:20+12*Math.log10(1+(v-20)/8),Y=v=>H-mB-fy(v)/fy(mx)*(H-mB-10),X=(c,p)=>ml+(off[c]+p)/tot*(W-ml-6);
+ let g='';CH.forEach((c,k)=>{g+=`<rect x="${X(c,0)}" y="6" width="${X(c,cl[c])-X(c,0)}" height="${H-mB-6}" fill="${k%2?'var(--chip)':'none'}"/>`;
+  if(cl[c]/tot>0.012)g+=`<text x="${(X(c,0)+X(c,cl[c]))/2}" y="${H-6}" font-size="10" text-anchor="middle" fill="var(--muted)">${c}</text>`});
+ [7.3,mx>20?20:null,mx>60?50:null,mx>150?100:null].filter(Boolean).forEach(v=>{g+=`<line x1="${ml}" x2="${W-6}" y1="${Y(v)}" y2="${Y(v)}" stroke="${v===7.3?'var(--gws)':'var(--line)'}" stroke-dasharray="${v===7.3?'4 3':''}"/><text x="${ml-4}" y="${Y(v)+3}" font-size="10" text-anchor="end" fill="var(--muted)">${v===7.3?'5e-8':v}</text>`});
+ g+=`<text x="10" y="${(H-mB)/2}" font-size="10" fill="var(--muted)" transform="rotate(-90 10 ${(H-mB)/2})" text-anchor="middle">−log₁₀ best P</text>`;
+ R.forEach((r,k)=>{if(off[r.l.chr]==null)return;const pos=r.best[4]||(r.l.s+r.l.e)/2,col=r.l.status==='known'?'var(--known)':r.l.status==='novel'?'var(--novel)':'var(--c1)';
+  g+=`<circle class="pt" data-k="${k}" cx="${X(r.l.chr,pos)}" cy="${Y(-Math.log10(Math.max(r.best[0],1e-300)))}" r="${3+Math.min(5,r.ngw)}" fill="${col}" fill-opacity="${LSEL===r.n?1:.75}" stroke="var(--card)" stroke-width="1"/>`});
+ // gene names under the axis, each a link to the plot with the locus's best P; stacked in rows so that no two overlap
+ const ctx=document.createElement('canvas').getContext('2d');ctx.font='10.5px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
+ const lanes=[],LH=13,y0=H+6,lab=[];
+ R.map((r,k)=>({r,k,x:off[r.l.chr]==null?null:X(r.l.chr,r.best[4]||(r.l.s+r.l.e)/2)})).filter(o=>o.x!=null&&o.r.l.gene).sort((a,b)=>a.x-b.x).forEach(o=>{
+  const w=ctx.measureText(o.r.l.gene).width,x=Math.max(ml+w/2,Math.min(W-6-w/2,o.x));let i=lanes.findIndex(e=>e<x-w/2-4);if(i<0){i=lanes.length;lanes.push(0)}
+  lanes[i]=x+w/2;lab.push({...o,tx:x,i})});
+ g+=`<g>${lab.map(o=>`<line x1="${o.x}" x2="${o.x}" y1="${H-mB}" y2="${H-mB+4}" stroke="var(--muted)"/>`).join('')}</g>`;
+ lab.forEach(o=>{const l=o.r.l,col=l.status==='known'?'var(--known)':l.status==='novel'?'var(--novel)':'var(--ink2)';
+  g+=`<a class="gl" data-k="${o.k}" href="${plink(o.r.bd,'chr'+l.chr+':'+(o.r.best[4]||l.s))}"><text x="${o.tx}" y="${y0+o.i*LH+LH-3}" text-anchor="middle" fill="${col}"${LSEL===o.r.n?' font-weight="700"':''}>${esc(l.gene)}</text></a>`});
+ const Ht=y0+lanes.length*LH+4;
+ P.innerHTML=`<svg viewBox="0 0 ${W} ${Ht}" style="height:${Ht}px">${g}</svg><div class="legend"><span><i style="background:var(--known)"></i>known</span><span><i style="background:var(--novel)"></i>novel</span><span>point size: number of plots with P ≤ 5×10⁻⁸ · click a point for its row · a gene name opens the plot with its best P</span></div><div class="tip" hidden></div>`;
+ const tip=P.querySelector('.tip');
+ P.querySelector('svg').onmousemove=e=>{const c=e.target.closest('[data-k]');P.querySelectorAll('.pt.on').forEach(x=>x.classList.remove('on'));if(!c){tip.hidden=true;return}
+  const r=R[+c.dataset.k],bx=P.getBoundingClientRect(),pt=P.querySelector(`.pt[data-k="${c.dataset.k}"]`);if(pt){pt.classList.add('on');pt.parentNode.appendChild(pt)}
+  tip.innerHTML=`<b>${esc(r.l.gene||'locus')}</b> chr${esc(r.l.chr)}:${mb(r.l.s)}–${mb(r.l.e)}<br>best P ${fmtP(r.best[0])} in ${esc(r.bd.title)}<br>${esc(r.best[3])}${r.best[1]!=null?' · OR '+fmtOR(r.best[1]):''} · ${r.ngw} plot${r.ngw===1?'':'s'} GWS`;
+  tip.hidden=false;tip.style.left=Math.min(e.clientX-bx.left+12,bx.width-260)+'px';tip.style.top=(e.clientY-bx.top+12)+'px'};
+ P.querySelector('svg').onmouseleave=()=>{tip.hidden=true;P.querySelectorAll('.pt.on').forEach(x=>x.classList.remove('on'))};
+ P.querySelector('svg').onclick=e=>{const c=e.target.closest('.pt');if(!c)return;LSEL=R[+c.dataset.k].n;renderLoci();const tr=T.querySelector('tr.hl');if(tr)tr.scrollIntoView({block:'center'})};
+ const dot=d=>{const v=ca?annVals(d,ca.key):[];return v.map(x=>`<span class="dot" style="background:${annColor(ca,x)}"></span>`).join('')};
+ T.innerHTML=`<div class="tw"><table><tr><th class="stk">Locus</th><th>Region</th><th>Best P</th><th>Best in</th><th>Lead variant</th><th>OR</th><th title="plots with P ≤ 5×10⁻⁸">GWS</th>`+
+  ds.map(d=>`<th class="ds" colspan="${orc?2:1}" title="${esc(d.title)}">${dot(d)}${esc(d.title)}</th>`).join('')+'</tr>'+
+  R.map(r=>{const l=r.l;return `<tr class="${LSEL===r.n?'hl':''}" data-n="${r.n}"><td class="stk"><span class="tag ${esc(l.status)}">${esc(l.gene||'–')}</span></td>
+   <td class="mono">${esc(l.chr)}:${mb(l.s)}–${mb(l.e)}</td><td class="num"><b style="color:${r.best[0]<=5e-8?'var(--gws)':'inherit'}">${fmtP(r.best[0])}</b></td>
+   <td><a class="go" href="${plink(r.bd,'chr'+l.chr+':'+(r.best[4]||l.s))}">${esc(r.bd.title.length>28?r.bd.title.slice(0,27)+'…':r.bd.title)}</a></td>
+   <td class="mono">${esc(r.best[3])}${r.best[2]?' <span class="muted">'+esc(r.best[2])+'</span>':''}</td><td class="num">${fmtOR(r.best[1])}</td><td class="num">${r.ngw}</td>`+
+   ix.map((j,k)=>{const v=j>=0?l.v[j]:null,d=ds[k];if(!v||v[0]==null)return `<td class="pv" title="${esc(d.title)}: no variant in this region">–</td>${orc?'<td class="or"></td>':''}`;
+    const cls=(v[0]<=(d.gws||5e-8)?'gw':v[0]<=0.05?'sg':'')+(v[5]?' own':'');
+    return `<td class="pv ${cls}" title="${esc(d.title)}: ${esc(v[3])}${v[2]?' ('+esc(v[2])+')':''}, P ${fmtP(v[0])}${v[1]!=null?', OR '+fmtOR(v[1]):''}${v[5]?'; a locus of this plot':''}">${fmtP(v[0])}</td>${orc?`<td class="or">${fmtOR(v[1])}</td>`:''}`}).join('')+'</tr>'}).join('')+
+  '</table></div>'}
+['lq','lthr','lor'].forEach(i=>$(i).addEventListener(i==='lq'?'input':'change',renderLoci));
+$('ltab').onclick=e=>{const tr=e.target.closest('tr[data-n]');if(!tr||e.target.closest('a'))return;LSEL=+tr.dataset.n===LSEL?-1:+tr.dataset.n;renderLoci()};
+$('ltsv').onclick=()=>{if(!AL)return;const {ds,ix,R}=lociRows();
+ const h=['gene','status','chr','start','end','best_p','best_in','lead_variant','effect_allele','or','n_gws'].concat(...ds.map(d=>[d.id+'_p',d.id+'_or',d.id+'_variant',d.id+'_own_locus']));
+ const rows=R.map(r=>[r.l.gene,r.l.status,r.l.chr,r.l.s,r.l.e,r.best[0],r.bd.id,r.best[3],r.best[2],r.best[1]??'',r.ngw].concat(...ix.map(j=>{const v=j>=0?r.l.v[j]:null;return v?[v[0]??'',v[1]??'',v[3],v[5]]:['','','','']})));
+ const t=[h].concat(rows).map(x=>x.join('\t')).join('\n'),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/tab-separated-values'}));
+ a.download='shared_loci.tsv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
 
 // ---------------------------------------------------------------- Venns tab: one card per venns/<id>/ folder
 let VID=null,VKEY=null;
@@ -241,11 +403,12 @@ function renderVenn(){
 $('vq').oninput=renderVenn;
 // ---------------------------------------------------------------- theme, start
 $('theme').onclick=()=>{const r=document.documentElement,dark=r.dataset.theme?r.dataset.theme==='dark':matchMedia('(prefers-color-scheme: dark)').matches;
- r.dataset.theme=dark?'light':'dark';try{localStorage.setItem('mh-theme',r.dataset.theme)}catch(e){}setTab(TAB)};
+ r.dataset.theme=dark?'light':'dark';try{localStorage.setItem('mh-theme',r.dataset.theme)}catch(e){}setTab(TAB);if(!$('lkres').hidden)lookup()};
 try{const t=localStorage.getItem('mh-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}
-addEventListener('resize',()=>{if(TAB==='plots')render()});
+addEventListener('resize',()=>{if(TAB==='plots')render();else if(TAB==='loci')renderLoci()});
 render();
 if(location.hash.startsWith('#q=')){setTab('plots');$('lk').value=decodeURIComponent(location.hash.slice(3));lookup()}
+else if(location.hash==='#loci')setTab('loci');
 else{const h=decodeURIComponent(location.hash.slice(1)).split('/');if(h[0]==='venns'){if(h[1]){location.replace('venns/'+encodeURIComponent(h[1])+'/venn.html'+(h[2]?'#'+encodeURIComponent(h[2]):''));}else setTab('venns')}else setTab('plots')}
 </script>
 </body>

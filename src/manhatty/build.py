@@ -105,7 +105,8 @@ def read_loci(path, columns=None, info=None, where=None, labels=None, need_p: bo
             if v is None or pd.isna(v):
                 continue
             try:
-                inf[labels.get(c, c)] = float(v)
+                f = float(v)
+                inf[labels.get(c, c)] = int(f) if f.is_integer() and abs(f) < 1e9 else f   # counts show as 3, not 3.0
             except ValueError:
                 inf[labels.get(c, c)] = str(v)
         out.append(dict(chr=_chr(pd.Series([g("chr")])).iloc[0], s=s, e=e, pos=pos, lead=g("lead") or f"{g('chr')}:{pos}", p=float(g("p")) if g("p") else 1.0,

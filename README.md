@@ -41,6 +41,16 @@ manhatty turns summary statistics into a **plain folder of HTML and small data f
 One main page lists every analysis as a card: a mini Manhattan plot, cases and controls, variant count, λ, known / novel
 loci, build, LD populations and tags. You can search and sort the cards.
 
+Annotate the plots with your own categories (reference panel, project, meta or single, public or private, ...).
+The cards can then be coloured, grouped, sorted and filtered by any of them. Tick plots to select them; the look-up
+then covers only the selection. The view is remembered in the browser.
+
+The **Loci** tab merges the loci of every plot into shared regions (regions that overlap are one locus). It shows
+them in one genome-wide plot at their best P, with every locus's gene name under it (stacked so that none overlap; each
+opens the plot with the best P at the lead variant), and in a table with the P and OR of the strongest variant of the region
+in every plot, significant or not. The columns follow the plots shown in the Plots tab, and the table downloads as TSV.
+A dataset added to the config is added at the next `manhatty build` (or `--across-only`).
+
 </td>
 <td width="50%"><img src="https://raw.githubusercontent.com/AlsammanAlsamman/manhatty/main/docs/images/index.png" alt="Main page with one card per GWAS"></td>
 </tr>
@@ -157,7 +167,9 @@ manhatty build config.yaml                          # every plot of the config, 
 manhatty build config.yaml --only his               # rebuild one plot; the others are left as they are
 manhatty build config.yaml --venns-only             # recompute the Venns only
 manhatty build config.yaml --across-only            # recompute only the "Across datasets" panels
+manhatty build config.yaml --index-only             # main page only (title, annotations); no plot is rebuilt
 manhatty add site --id eeh --sumstats gwas.tsv.gz --loci loci.tsv --known known.tsv --ld ld.tsv --build GRCh37 --title "My GWAS"
+manhatty add site --id eas --sumstats eas.tsv.gz --ann panel=EAS --ann analysis=meta --ann access=private   # with annotations
 manhatty index site --title "My plots"              # rebuild the main page from the dataset folders
 manhatty refresh site                               # new manhatty version: page code + lead rsIDs updated, data not rebuilt
 manhatty sync site --to /path/to/shared/folder      # copy new or changed files to a mirror (e.g. Dropbox)
@@ -187,6 +199,11 @@ manhatty serve site                                 # optional local web server
   other plot nearby, and the other plot's loci missing here. `loci_tracks:` shows another plot's loci as a track.
 - **Numbers:** give `cases` and `controls`; manhatty adds the variant count and λ. `lambda:` overrides λ when the
   file holds only a subset of variants.
+- **Annotations:** `annotations:` in the config defines the categories of the main page, each with a `label`, an
+  `order` and optional `colors` (otherwise a colour-blind-checked palette of 8 colours, in order). Set the values per
+  dataset (`annotations: {panel: EAS, analysis: meta}`) or for many plots at once (`assign: {EAS: [eas, bbj2]}`).
+  A plot can have several values, e.g. a trans-ancestry meta in EUR, EAS and AMR. After changing them, run
+  `manhatty build config.yaml --index-only`.
 - **Venns:** `venns:` in the config. In meta mode, each overlap is a meta-analysis (`regions: {"EUR&EAS": eur_eas}`).
   `mode: overlap` shows the sets' shared loci, with optional `categories:`.
 - **gnomAD (opt-in):** `gnomad:` adds the allele frequencies of the lead variants. Only the lead IDs are sent, and
@@ -202,6 +219,7 @@ site/
   catalog.js                  list of plots, rebuilt from the dataset folders (`manhatty index site`)
   shared/genes_<build>.js     gene track and karyotype, one per genome build
   shared/snps/                rsID -> chromosome index for the main page's look-up (written by build / refresh)
+  shared/loci.js              every plot's loci merged into shared regions, P and OR in every plot (the Loci tab)
   datasets/<id>/
     manhattan.html            the viewer; reads only its own data/ folder
     data/meta.js|json         title, build, numbers, loci (known / novel), LD populations
