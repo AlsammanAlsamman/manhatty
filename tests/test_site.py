@@ -467,3 +467,11 @@ def test_all_loci(tmp_path):
     L = js_value(site / "shared/loci.js")
     assert L["datasets"] == ["a", "b", "c"] and L["loci"][1]["v"][2][0] == 0.5 and L["loci"][0]["v"][2][0] is None
     assert "shared/loci.js" in (site / "index.html").read_text(encoding="utf-8")
+    # a locus given as its lead only, 300 bp after the merged region: joined by the default window, kept apart with a window of 0
+    lb.write_text("chr\tstart\tend\tlead_pos\tp\tgene\n1\t1100\t1600\t1500\t1e-9\tGB\n1\t1900\t1900\t1900\t1e-8\tGD\n"
+                  "2\t4900\t5100\t5000\t2e-8\tGC\n", encoding="utf-8")
+    build_site(cfg, site, across_only=True)
+    L = js_value(site / "shared/loci.js")
+    assert [(x["chr"], x["s"], x["e"]) for x in L["loci"]] == [("1", 900, 1900), ("2", 4900, 5100)] and L["window"] == 250_000
+    build_site({**cfg, "loci_merge_window": 0}, site, across_only=True)
+    assert [(x["chr"], x["s"], x["e"]) for x in js_value(site / "shared/loci.js")["loci"]] == [("1", 900, 1600), ("1", 1900, 1900), ("2", 4900, 5100)]

@@ -89,13 +89,28 @@ a.card{position:relative;border-left-width:5px}a.card.picked{border-color:var(--
 #lplot .pt{cursor:pointer}#lplot .pt:hover{stroke:var(--ink);stroke-width:2}
 .tip{position:absolute;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:12px;
  box-shadow:0 4px 14px rgba(0,0,0,.15);white-space:nowrap;z-index:10}
-#ltab{margin:0 20px 30px;padding:0}#ltab .tw{max-height:70vh}
-#ltab table{font-size:12px;width:auto;min-width:100%}#ltab td,#ltab th{white-space:nowrap}
-#ltab th.ds{writing-mode:vertical-rl;transform:rotate(180deg);font-weight:500;max-height:190px;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom;padding:6px 3px}
-#ltab .stk{position:sticky;left:0;background:var(--card);z-index:1}#ltab th.stk{z-index:3}
-#ltab td.pv{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}#ltab td.pv.sg{color:var(--ink)}#ltab td.pv.gw{color:var(--gws);font-weight:650}
-#ltab td.pv.own{box-shadow:inset 0 -2px 0 var(--known)}#ltab td.or{color:var(--ink2);font-variant-numeric:tabular-nums;border-right:1px solid var(--line)}
-#ltab tr.hl td{background:var(--sel)}
+#ltab{margin:0 20px 30px;padding:0}#ltab .tw{max-height:75vh}
+#ltab .key{display:flex;flex-wrap:wrap;gap:14px;align-items:center;font-size:12px;color:var(--ink2);padding:8px 12px;border-bottom:1px solid var(--line)}
+#ltab .key i{display:inline-block;width:22px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-2px}
+#ltab table{font-size:12px;width:auto;min-width:100%;border-collapse:separate;border-spacing:0}
+#ltab th{z-index:2;vertical-align:bottom;padding:6px 6px;border-bottom:1px solid var(--line)}
+#ltab th.ds{width:86px;min-width:86px;max-width:86px;white-space:normal;font-weight:500;font-size:11px;line-height:1.25;color:var(--ink2)}
+#ltab th.ds span.t{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+#ltab td{padding:4px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+#ltab .stk{position:sticky;left:0;background:var(--card);z-index:1;min-width:150px;border-right:1px solid var(--line)}#ltab th.stk{z-index:4}
+#ltab .sub{display:block;font-size:11px;color:var(--muted);margin-top:1px;white-space:nowrap}
+#ltab td.gap{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--ink)}
+#ltab .gn{background:rgba(220,60,60,.17)}#ltab .gm{background:rgba(42,120,214,.13)}#ltab .gf{background:rgba(0,150,60,.15)}#ltab td.gap .muted{font-size:11px}
+#ltab td.best{min-width:190px;border-right:1px solid var(--line)}#ltab td.best a.pl{font-size:13px}
+#ltab a.pl{color:var(--ink);text-decoration:none;font-weight:600;font-variant-numeric:tabular-nums}#ltab a.pl:hover{text-decoration:underline;color:var(--known)}
+#ltab a.in{color:var(--ink2);text-decoration:none}#ltab a.in:hover{color:var(--known);text-decoration:underline}
+#ltab td.pv{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;border-left:1px solid var(--line)}
+#ltab td.pv a.pl{font-weight:500}#ltab td.pv .sub{text-align:right}
+#ltab td.pv.ns a.pl{color:var(--muted);font-weight:400}
+#ltab .gw{background:rgba(220,60,60,.17)}#ltab td.pv.gw a.pl{font-weight:700}#ltab .su{background:rgba(242,140,40,.16)}#ltab .nm{background:rgba(42,120,214,.08)}
+#ltab td.pv.own{box-shadow:inset 3px 0 0 var(--known)}#ltab td.na{color:var(--muted);text-align:center;border-left:1px solid var(--line)}
+#ltab tr:hover td{background-image:linear-gradient(var(--sel),var(--sel))}#ltab tr.hl td{background-image:linear-gradient(var(--sel),var(--sel));background-color:var(--sel)}
+#ltab tr.hl td.stk{box-shadow:inset 3px 0 0 var(--known)}
 </style>
 </head>
 <body>
@@ -119,7 +134,7 @@ a.card{position:relative;border-left-width:5px}a.card.picked{border-color:var(--
 <section id="tab-loci" hidden>
  <div class="bar"><input id="lq" placeholder="Filter loci: gene, chr, rsID…" size="30" autocomplete="off">
   <label class="muted">Show loci with P ≤ <select id="lthr"><option value="5e-8" selected>5×10⁻⁸ in a plot</option><option value="1e-5">10⁻⁵</option><option value="1">any</option></select></label>
-  <label class="muted"><input type="checkbox" id="lor" checked> OR columns</label><button id="ltsv">Download TSV</button>
+  <label class="muted"><input type="checkbox" id="lor" checked> show OR</label><button id="ltsv">Download TSV</button>
   <span class="muted" id="lsub"></span></div>
  <div id="lplot"></div>
  <div class="panel" id="ltab"></div>
@@ -322,15 +337,18 @@ let AL=null,ALP=null,LSEL=-1;
 function allLoci(){return ALP||(ALP=load('shared/loci.js').then(v=>{AL=v;return v}).catch(()=>null))}
 allLoci().then(v=>{const b=$('tabs').querySelector('[data-t="loci"] .cnt');if(b)b.textContent=v?v.loci.length:'–'});
 function lociRows(){const ds=DS(),ix=ds.map(d=>AL.datasets.indexOf(d.id)),thr=+$('lthr').value,q=$('lq').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
- const R=[];AL.loci.forEach((l,n)=>{let b=-1;ix.forEach((j,k)=>{const v=j>=0?l.v[j]:null;if(v&&v[0]!=null&&(b<0||v[0]<l.v[ix[b]][0]))b=k});if(b<0)return;
+ const R=[];let prev=null;AL.loci.forEach((l,n)=>{let b=-1;ix.forEach((j,k)=>{const v=j>=0?l.v[j]:null;if(v&&v[0]!=null&&(b<0||v[0]<l.v[ix[b]][0]))b=k});if(b<0)return;
   const best=l.v[ix[b]];if(best[0]>thr)return;
+  // distance from the previous locus listed on this chromosome (its end to this start; the text filter does not change it)
+  const gap=prev&&prev.chr===l.chr?Math.max(0,l.s-prev.e):null;prev=l;
   const h=(l.gene+' chr'+l.chr+' '+l.chr+':'+l.s+' '+ix.map(j=>j>=0&&l.v[j]?l.v[j][3]:'').join(' ')).toLowerCase();if(!q.every(w=>h.includes(w)))return;
-  R.push({n,l,best,bd:ds[b],ngw:ix.filter((j,k)=>j>=0&&l.v[j][0]!=null&&l.v[j][0]<=(ds[k].gws||5e-8)).length})});return {ds,ix,R}}
+  R.push({n,l,best,gap,bd:ds[b],ngw:ix.filter((j,k)=>j>=0&&l.v[j][0]!=null&&l.v[j][0]<=(ds[k].gws||5e-8)).length})});return {ds,ix,R}}
 const fmtOR=o=>o==null?'':(+o).toFixed(2);
+const fmtGap=g=>(g/1e6).toFixed(g<1e5?3:2)+' Mb';
 function renderLoci(){const T=$('ltab'),P=$('lplot');
  if(!AL){T.innerHTML='<div class="empty">Loading…</div>';allLoci().then(v=>{if(v)renderLoci();else{P.innerHTML='';T.innerHTML='<div class="empty">No <code>shared/loci.js</code> yet: it is written by <code>manhatty build config.yaml</code> (or <code>--across-only</code>) from the loci of every plot.</div>'}});return}
  const {ds,ix,R}=lociRows(),orc=$('lor').checked,ca=annDef(VW.color);
- $('lsub').textContent=`${R.length} shared loci · ${ds.length} plot${ds.length===1?'':'s'}${ds.length<C.datasets.length?' (the plots shown in the Plots tab)':''} · underlined P: the plot has a locus of its own here`;
+ $('lsub').textContent=`${R.length} shared loci (regions within ${((AL.window??0)/1000).toLocaleString()} kb merged) · ${ds.length} plot${ds.length===1?'':'s'}${ds.length<C.datasets.length?' (the plots shown in the Plots tab)':''} · blue edge: the plot has a locus of its own here`;
  // genome plot: one point per locus at its best P
  const ref=C.datasets.find(d=>d.chrlen)||{},cl=ref.chrlen||{},CH=Object.keys(cl).filter(c=>/^\d+$|^X$/.test(c)).sort((a,b)=>(isNaN(+a)?23:+a)-(isNaN(+b)?23:+b));
  const W=P.clientWidth||1000,H=260,ml=38,mB=22,off={};let tot=0;CH.forEach(c=>{off[c]=tot;tot+=cl[c]});
@@ -360,21 +378,28 @@ function renderLoci(){const T=$('ltab'),P=$('lplot');
  P.querySelector('svg').onmouseleave=()=>{tip.hidden=true;P.querySelectorAll('.pt.on').forEach(x=>x.classList.remove('on'))};
  P.querySelector('svg').onclick=e=>{const c=e.target.closest('.pt');if(!c)return;LSEL=R[+c.dataset.k].n;renderLoci();const tr=T.querySelector('tr.hl');if(tr)tr.scrollIntoView({block:'center'})};
  const dot=d=>{const v=ca?annVals(d,ca.key):[];return v.map(x=>`<span class="dot" style="background:${annColor(ca,x)}"></span>`).join('')};
- T.innerHTML=`<div class="tw"><table><tr><th class="stk">Locus</th><th>Region</th><th>Best P</th><th>Best in</th><th>Lead variant</th><th>OR</th><th title="plots with P ≤ 5×10⁻⁸">GWS</th>`+
-  ds.map(d=>`<th class="ds" colspan="${orc?2:1}" title="${esc(d.title)}">${dot(d)}${esc(d.title)}</th>`).join('')+'</tr>'+
-  R.map(r=>{const l=r.l;return `<tr class="${LSEL===r.n?'hl':''}" data-n="${r.n}"><td class="stk"><span class="tag ${esc(l.status)}">${esc(l.gene||'–')}</span></td>
-   <td class="mono">${esc(l.chr)}:${mb(l.s)}–${mb(l.e)}</td><td class="num"><b style="color:${r.best[0]<=5e-8?'var(--gws)':'inherit'}">${fmtP(r.best[0])}</b></td>
-   <td><a class="go" href="${plink(r.bd,'chr'+l.chr+':'+(r.best[4]||l.s))}">${esc(r.bd.title.length>28?r.bd.title.slice(0,27)+'…':r.bd.title)}</a></td>
-   <td class="mono">${esc(r.best[3])}${r.best[2]?' <span class="muted">'+esc(r.best[2])+'</span>':''}</td><td class="num">${fmtOR(r.best[1])}</td><td class="num">${r.ngw}</td>`+
-   ix.map((j,k)=>{const v=j>=0?l.v[j]:null,d=ds[k];if(!v||v[0]==null)return `<td class="pv" title="${esc(d.title)}: no variant in this region">–</td>${orc?'<td class="or"></td>':''}`;
-    const cls=(v[0]<=(d.gws||5e-8)?'gw':v[0]<=0.05?'sg':'')+(v[5]?' own':'');
-    return `<td class="pv ${cls}" title="${esc(d.title)}: ${esc(v[3])}${v[2]?' ('+esc(v[2])+')':''}, P ${fmtP(v[0])}${v[1]!=null?', OR '+fmtOR(v[1]):''}${v[5]?'; a locus of this plot':''}">${fmtP(v[0])}</td>${orc?`<td class="or">${fmtOR(v[1])}</td>`:''}`}).join('')+'</tr>'}).join('')+
-  '</table></div>'}
+ const band=(p,d)=>p<=(d?d.gws||5e-8:5e-8)?'gw':p<=1e-5?'su':p<=0.05?'nm':'ns';
+ const short=t=>t.length>34?t.slice(0,33)+'…':t;
+ T.innerHTML=`<div class="key"><span><i class="gw"></i>P ≤ 5×10⁻⁸</span><span><i class="su"></i>P ≤ 10⁻⁵</span><span><i class="nm"></i>P ≤ 0.05</span>
+   <span><i style="background:var(--chip);box-shadow:inset 3px 0 0 var(--known)"></i>the plot has its own locus here</span><span>every P opens that plot at its variant; – no variant in the region</span>
+   <span>From previous: <i class="gn"></i>&lt; 250 kb <i class="gm"></i>250–500 kb <i class="gf"></i>&gt; 500 kb</span></div>
+  <div class="tw"><table><thead><tr><th class="stk">Locus</th><th title="from the end of the previous locus listed on the same chromosome to the start of this one">From<br>previous</th><th>Best</th>`+
+  ds.map(d=>`<th class="ds" title="${esc(d.title)}">${dot(d)}<span class="t">${esc(d.title)}</span></th>`).join('')+'</tr></thead><tbody>'+
+  R.map(r=>{const l=r.l,b=r.best;return `<tr class="${LSEL===r.n?'hl':''}" data-n="${r.n}">
+   <td class="stk"><span class="tag ${esc(l.status)}">${esc(l.gene||'–')}</span><span class="sub mono">chr${esc(l.chr)}:${(l.s/1e6).toFixed(2)}–${(l.e/1e6).toFixed(2)} Mb</span></td>
+   <td class="gap ${r.gap==null?'':r.gap<250000?'gn':r.gap<=500000?'gm':'gf'}" title="${r.gap==null?'first locus listed on chr'+esc(l.chr):(r.gap/1e6).toFixed(3)+' Mb from the end of the previous locus to the start of this one'}">${r.gap==null?'<span class="muted">first on chr'+esc(l.chr)+'</span>':fmtGap(r.gap)}</td>
+   <td class="best ${band(b[0],r.bd)}"><a class="pl" href="${plink(r.bd,'chr'+l.chr+':'+(b[4]||l.s))}" title="open ${esc(r.bd.title)} at this variant">${fmtP(b[0])}</a>${orc&&b[1]!=null?` <span class="muted">OR ${fmtOR(b[1])}</span>`:''}
+    <span class="sub">in <a class="in" href="${plink(r.bd,'chr'+l.chr+':'+(b[4]||l.s))}">${esc(short(r.bd.title))}</a></span>
+    <span class="sub mono">${esc(b[3])}${b[2]?' '+esc(b[2]):''} · ${r.ngw} plot${r.ngw===1?'':'s'} GWS</span></td>`+
+   ix.map((j,k)=>{const v=j>=0?l.v[j]:null,d=ds[k];if(!v||v[0]==null)return `<td class="na" title="${esc(d.title)}: no variant in this region">–</td>`;
+    const tt=`${d.title}: ${v[3]}${v[2]?' ('+v[2]+')':''}, P ${fmtP(v[0])}${v[1]!=null?', OR '+fmtOR(v[1]):''}${v[5]?'; a locus of this plot':''}`;
+    return `<td class="pv ${band(v[0],d)}${v[5]?' own':''}"><a class="pl" href="${plink(d,'chr'+l.chr+':'+(v[4]||l.s))}" title="${esc(tt)}">${fmtP(v[0])}</a>${orc?`<span class="sub">${v[1]!=null?'OR '+fmtOR(v[1]):''}</span>`:''}</td>`}).join('')+'</tr>'}).join('')+
+  '</tbody></table></div>'}
 ['lq','lthr','lor'].forEach(i=>$(i).addEventListener(i==='lq'?'input':'change',renderLoci));
 $('ltab').onclick=e=>{const tr=e.target.closest('tr[data-n]');if(!tr||e.target.closest('a'))return;LSEL=+tr.dataset.n===LSEL?-1:+tr.dataset.n;renderLoci()};
 $('ltsv').onclick=()=>{if(!AL)return;const {ds,ix,R}=lociRows();
- const h=['gene','status','chr','start','end','best_p','best_in','lead_variant','effect_allele','or','n_gws'].concat(...ds.map(d=>[d.id+'_p',d.id+'_or',d.id+'_variant',d.id+'_own_locus']));
- const rows=R.map(r=>[r.l.gene,r.l.status,r.l.chr,r.l.s,r.l.e,r.best[0],r.bd.id,r.best[3],r.best[2],r.best[1]??'',r.ngw].concat(...ix.map(j=>{const v=j>=0?r.l.v[j]:null;return v?[v[0]??'',v[1]??'',v[3],v[5]]:['','','','']})));
+ const h=['gene','status','chr','start','end','from_previous_mb','best_p','best_in','lead_variant','effect_allele','or','n_gws'].concat(...ds.map(d=>[d.id+'_p',d.id+'_or',d.id+'_variant',d.id+'_own_locus']));
+ const rows=R.map(r=>[r.l.gene,r.l.status,r.l.chr,r.l.s,r.l.e,r.gap==null?'':(r.gap/1e6).toFixed(3),r.best[0],r.bd.id,r.best[3],r.best[2],r.best[1]??'',r.ngw].concat(...ix.map(j=>{const v=j>=0?r.l.v[j]:null;return v?[v[0]??'',v[1]??'',v[3],v[5]]:['','','','']})));
  const t=[h].concat(rows).map(x=>x.join('\t')).join('\n'),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/tab-separated-values'}));
  a.download='shared_loci.tsv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
 

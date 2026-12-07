@@ -45,7 +45,8 @@ Annotate the plots with your own categories (reference panel, project, meta or s
 The cards can then be coloured, grouped, sorted and filtered by any of them. Tick plots to select them; the look-up
 then covers only the selection. The view is remembered in the browser.
 
-The **Loci** tab merges the loci of every plot into shared regions (regions that overlap are one locus). It shows
+The **Loci** tab merges the loci of every plot into shared regions (regions that overlap or lie within
+`loci_merge_window`, 250 kb by default, are one locus). It shows
 them in one genome-wide plot at their best P, with every locus's gene name under it (stacked so that none overlap; each
 opens the plot with the best P at the lead variant), and in a table with the P and OR of the strongest variant of the region
 in every plot, significant or not. The columns follow the plots shown in the Plots tab, and the table downloads as TSV.

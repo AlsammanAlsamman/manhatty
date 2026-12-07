@@ -407,7 +407,8 @@ def _lead_variant(l: dict) -> dict:
     return {"key": rs, "chr": l["chr"], "pos": int(l["pos"]), "rsid": rs} if rs.startswith("rs") else {}
 
 
-def cross_loci(site: Path, D: list, ids: list, loci: dict, labels: dict, rsids=None, build: str = "", gnomad=None) -> None:
+def cross_loci(site: Path, D: list, ids: list, loci: dict, labels: dict, rsids=None, build: str = "", gnomad=None,
+               merge_window: int = 250_000) -> None:
     """For every locus of every dataset: the strongest variant inside the locus region in every dataset of the site (P, OR, effect allele,
     variant), significant or not; written to datasets/<id>/data/cross.js and shown in the plot's "Across datasets" panel. Results per
     (dataset, region) are cached in <site>/_cache/ and recomputed when the summary file changes."""
@@ -478,7 +479,7 @@ def cross_loci(site: Path, D: list, ids: list, loci: dict, labels: dict, rsids=N
             wd["id"] = wd["id"].where(wd["id"].str.fullmatch(r"[ACGT]+:[ACGT]+"), "")
             for (c_, p_, i_), v in zip(sorted(w), read_rsids(rsids, wd)):
                 rs[(c_, p_, i_)] = v
-    write_all_loci(site, ids, loci, res, rs, labels)
+    write_all_loci(site, ids, loci, res, rs, labels, merge_window)
     pending = []
     for Y in ids:
         out = site / "datasets" / Y / "data"
@@ -542,18 +543,20 @@ def _across(cfg, site, D, ids, spec, loci, opts) -> None:
     for i in ids:   # every plot's loci are needed, also with --only
         if i not in loci and spec[i].get("loci") and Path(spec[i]["loci"]).exists():
             loci[i] = load_loci(spec[i], opts)
-    cross_loci(Path(site), D, ids, loci, labels, cfg.get("rsids"), cfg.get("build", ""), cfg.get("gnomad"))
+    cross_loci(Path(site), D, ids, loci, labels, cfg.get("rsids"), cfg.get("build", ""), cfg.get("gnomad"),
+               int(cfg.get("loci_merge_window", 250_000)))
 
 
-def write_all_loci(site: Path, ids: list, loci: dict, res: dict, rs: dict, labels: dict) -> Path:
-    """shared/loci.js for the main page's Loci tab: the loci of every plot merged into shared regions (regions that overlap are one locus),
+def write_all_loci(site: Path, ids: list, loci: dict, res: dict, rs: dict, labels: dict, window: int = 250_000) -> Path:
+    """shared/loci.js for the main page's Loci tab: the loci of every plot merged into shared regions (regions that overlap or lie within
+    `window` bp of each other are one locus; config `loci_merge_window`, default 250 kb, so that loci given as their lead only still join),
     each with the strongest variant of the region in every dataset (P, OR, effect allele, variant), significant or not, from cross_loci's
     per-region results. Per dataset: [p, or, ea, variant, pos, has] (has: the dataset has a locus of its own in the region)."""
     regs = sorted(((l["chr"], int(l["s"]), int(l["e"]), i, l) for i in ids for l in loci.get(i) or []),
                   key=lambda x: (_chr_order(x[0]), x[1], x[2]))
     groups = []
     for r in regs:
-        if groups and groups[-1]["chr"] == r[0] and r[1] <= groups[-1]["e"]:
+        if groups and groups[-1]["chr"] == r[0] and r[1] <= groups[-1]["e"] + window:
             g = groups[-1]
             g["e"] = max(g["e"], r[2])
         else:
@@ -579,15 +582,17 @@ def write_all_loci(site: Path, ids: list, loci: dict, res: dict, rs: dict, label
             if best is None:
                 vals.append([None, None, "", "", None, int(X in own)])
                 continue
-            snp = best["id"] if best["id"].startswith("rs") else (rs.get((g["chr"], best["pos"], best["id"])) or
-                                                                  f"{g['chr']}:{best['pos']}" + (f":{best['id']}" if best["id"] else ""))
+            cp = f"{g['chr']}:{best['pos']}"
+            snp = best["id"] if best["id"].startswith("rs") else (
+                rs.get((g["chr"], best["pos"], best["id"])) or
+                (best["id"] if best["id"].removeprefix("chr").startswith(cp + ":") else cp + (f":{best['id']}" if best["id"] else "")))
             vals.append([float(f"{best['p']:.3g}"), best["or"], best["ea"], snp, best["pos"], int(X in own)])
         top = min((x[4] for x in g["m"]), key=lambda l: l.get("p", 1) if l.get("p") is not None else 1)
         st = {x[4].get("status") for x in g["m"]}
         out.append({"chr": g["chr"], "s": g["s"], "e": g["e"], "gene": top.get("gene") or "",
                     "status": "known" if "known" in st else "novel" if "novel" in st else "", "v": vals})
-    _js(site / "shared" / "loci.js", "allloci", {"datasets": dsi, "labels": [labels.get(X, X) for X in dsi], "loci": out})
-    print(f"loci tab: {len(regs)} loci of {len(dsi)} plots merged into {len(out)} shared regions", flush=True)
+    _js(site / "shared" / "loci.js", "allloci", {"datasets": dsi, "labels": [labels.get(X, X) for X in dsi], "window": window, "loci": out})
+    print(f"loci tab: {len(regs)} loci of {len(dsi)} plots merged into {len(out)} shared regions (within {window:,} bp)", flush=True)
     return site / "shared" / "loci.js"
 
 

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "manhatty"
-version = "0.3.0"
+version = "0.3.1"
 description = "Self-contained interactive Manhattan plots (zoom, known / novel loci, gene track) from GWAS summary statistics"
 readme = "README.md"
 license = "MIT"

@@ -15,6 +15,7 @@ detail_p: 1.0                        # zoomed-in files keep variants with P <= d
 #   file: genes.tsv                  # columns chr, start, end, strand, name
 #   label: "Genes"
 
+loci_merge_window: 250000            # Loci tab: loci of all plots whose regions overlap or lie within this distance are one locus
 known: known_loci.tsv                # optional site-wide catalogue (chr, start[, end, source, label]): known / novel for every plot ...
 known_window: 500000
 known_track: "Published loci"        # ... and shown as a track
