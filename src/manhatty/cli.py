@@ -2,10 +2,12 @@
 
   manhatty build config.yaml [--site DIR]                  every dataset of the config -> DIR/datasets/<id>/ + DIR/index.html
   manhatty add DIR --id xue2018 --sumstats gwas.tsv.gz --loci loci.tsv [--known known.tsv] [--ld ld.tsv] [--build GRCh37] [--genes genes.tsv]
+  manhatty build config.yaml --tables-only                 only the loci tables (`locitables:`): DIR/locitables/<id>/locitable.html
   manhatty index DIR [--title "..."]                       rebuild DIR/index.html + catalog.js from the dataset folders
   manhatty refresh DIR                                     new page code for every plot, missing lead rsIDs filled (no data rebuild)
   manhatty ld --loci loci.tsv --panel EUR=g1000_eur --panel EAS=g1000_eas -o ld.tsv     (PLINK 1.9; large panels: run on a cluster)
-  manhatty serve DIR [--port 8000]                         optional local web server (the pages also open with a double-click)
+  manhatty serve DIR [--port 8000]                         local web server; with it, users can add notes and highlights (double-click = read-only)
+  manhatty user add DIR "Name" --image pic.png             a person who can add notes (also: user ls DIR, user rm DIR "Name")
   manhatty single --sumstats gwas.tsv.gz [--loci ...] -o one.html    one self-contained file (no folder)
   manhatty example-config > config.yaml
 """
@@ -48,6 +50,14 @@ def _load_cfg(path):
     for k in ("known", "rsids"):
         if cfg.get(k):
             cfg[k] = fix(cfg[k])
+    for t in cfg.get("locitables") or []:
+        if t.get("known"):
+            t["known"] = fix(t["known"])
+        for g in t.get("groups") or []:
+            for m in g.get("members") or []:
+                for k in ("sumstats", "loci"):
+                    if m.get(k):
+                        m[k] = fix(m[k])
     return cfg
 
 
@@ -68,6 +78,7 @@ def main(argv=None) -> int:
     b.add_argument("--site", help="output folder (default: `site:` in the config, else manhatty_site)")
     b.add_argument("--only", action="append", metavar="ID", help="rebuild only this dataset (repeat); the others are left as they are")
     b.add_argument("--venns-only", action="store_true", help="recompute the Venns and the main page only (no plot is rebuilt)")
+    b.add_argument("--tables-only", action="store_true", help="recompute only the loci tables (`locitables:`) and the main page")
     b.add_argument("--index-only", action="store_true", help="rewrite the main page only: title and the plots' annotations "
                    "(`annotations:`), no plot is rebuilt")
     b.add_argument("--across-only", action="store_true", help="recompute only the 'Across datasets' panel of every plot (P, OR, lead "
@@ -99,9 +110,16 @@ def main(argv=None) -> int:
     ld.add_argument("--window-kb", type=int, default=500)
     ld.add_argument("--plink", default="plink")
     ld.add_argument("-o", "--out", default="ld.tsv")
-    s = sub.add_parser("serve", help="serve a site on http://127.0.0.1:PORT")
+    us = sub.add_parser("user", help="people who can add notes and highlights: add / ls / rm")
+    us.add_argument("action", choices=["add", "ls", "rm"])
+    us.add_argument("site")
+    us.add_argument("name", nargs="?")
+    us.add_argument("--image", help="picture shown next to the user's notes (png, jpg, gif, webp, svg)")
+    us.add_argument("--role", default="")
+    s = sub.add_parser("serve", help="serve a site on http://127.0.0.1:PORT (with the notes API: users can add notes and highlights)")
     s.add_argument("site")
     s.add_argument("--port", type=int, default=8000)
+    s.add_argument("--open", action="store_true", help="open the main page in the browser (used by the launcher)")
     one = sub.add_parser("single", help="one self-contained HTML file (no folder)")
     one.add_argument("config", nargs="?")
     one.add_argument("--sumstats"), one.add_argument("--loci"), one.add_argument("--genes"), one.add_argument("--title")
@@ -114,7 +132,7 @@ def main(argv=None) -> int:
     elif x.cmd == "build":
         from manhatty.site import build_site
         cfg = _load_cfg(x.config)
-        print("written", build_site(cfg, x.site, x.only, x.venns_only, x.across_only, x.index_only))
+        print("written", build_site(cfg, x.site, x.only, x.venns_only, x.across_only, x.index_only, x.tables_only))
     elif x.cmd == "add":
         from manhatty.build import DEFAULTS, read_genes
         from manhatty.site import add_dataset, write_snp_index
@@ -142,12 +160,22 @@ def main(argv=None) -> int:
         panels = dict(p.split("=", 1) for p in x.panel)
         where = dict(w.split("=", 1) for w in x.where)
         print("written", compute_ld(x.loci, panels, x.out, x.window_kb, x.plink, where=where or None, memory_mb=x.memory))
+    elif x.cmd == "user":
+        from manhatty import notes
+        if x.action == "ls":
+            for u in notes.read_users(x.site):
+                print(f"{u['id']:<16} {u['name']:<24} {u.get('image', '')}")
+        elif not x.name:
+            ap.error(f"user {x.action} needs a name")
+        elif x.action == "add":
+            u = notes.add_user(x.site, x.name, x.image, x.role)
+            print(f"user {u['id']} ({u['name']}){' with picture ' + u['image'] if u.get('image') else ''} -> {notes.users_dir(x.site)}")
+        else:
+            notes.remove_user(x.site, x.name)
+            print(f"user {x.name} removed (their notes stay)")
     elif x.cmd == "serve":
-        import functools
-        import http.server
-        h = functools.partial(http.server.SimpleHTTPRequestHandler, directory=x.site)
-        print(f"serving {x.site} on http://127.0.0.1:{x.port}/  (Ctrl+C to stop)")
-        http.server.ThreadingHTTPServer(("127.0.0.1", x.port), h).serve_forever()
+        from manhatty.notes import serve
+        serve(x.site, x.port, open_browser=x.open)
     elif x.cmd == "single":
         from manhatty.build import build
         if x.config:

@@ -1,7 +1,8 @@
 # manhatty config: `manhatty build config.yaml` -> site/index.html + site/datasets/<id>/manhattan.html
 # Paths are relative to this file. Per dataset only `sumstats` is required.
+# The example uses the public type 2 diabetes GWAS of the showcase (examples/t2d/make_t2d_inputs.py writes these inputs).
 site: manhatty_site
-title: "Type 2 diabetes GWAS"           # title of the index page
+title: "Type 2 diabetes GWAS"        # title of the index page
 build: hg19                          # default genome build (a dataset can override it); hg19 / GRCh37 brings the karyotype and genes
 gws: 5.0e-8                          # red line
 suggestive: 1.0e-5                   # dashed line
@@ -16,53 +17,83 @@ detail_p: 1.0                        # zoomed-in files keep variants with P <= d
 #   label: "Genes"
 
 loci_merge_window: 250000            # Loci tab: loci of all plots whose regions overlap or lie within this distance are one locus
-known: known_loci.tsv                # optional site-wide catalogue (chr, start[, end, source, label]): known / novel for every plot ...
+known: known_scott2017.tsv           # optional site-wide catalogue (chr, start[, end, source, label]): known / novel for every plot ...
 known_window: 500000
-known_track: "Published loci"        # ... and shown as a track
-column_labels: {het_P: "Heterogeneity P"}   # display names of extra loci columns
-rsids: g1000_eur_eas_amr.bim          # optional: rsIDs by chr:pos(+alleles) from a PLINK .bim or a table (chr, pos, rsid[, a1, a2])
+known_track: "Scott 2017 loci"       # ... and shown as a track
+column_labels: {n_snps: "Variants P < 5e-8"}   # display names of extra loci columns
+rsids: g1000_eur.bim                 # optional: rsIDs by chr:pos(+alleles) from a PLINK .bim or a table (chr, pos, rsid[, a1, a2])
 
 tracks:                              # region rows under the plot, for every dataset (chr, start, end[, label, color]; BED works)
-  - {name: "ATAC peaks", file: atac_peaks.bed, color: "#7b8693"}
+  - {name: "Islet ATAC peaks", file: islet_atac_peaks.bed, color: "#7b8693"}
 
 annotations:                         # categories of the plots: colour, group, sort and filter the main page's cards by any of them
-  panel:
-    label: "Reference panel"
-    order: [EUR, EAS, AMR, AFR, other]  # order of the groups and of the colours
-    colors: {EUR: "#257de0"}          # optional; otherwise 8 colour-blind-checked colours in `order`
-    assign: {EUR: [meta_abc], EAS: [meta_abc]}   # values for many plots at once (or per dataset, below); several values allowed
-  analysis: {label: Analysis, order: [meta, single]}
+  design:
+    label: "Study design"
+    order: [meta-analysis, biobank]  # order of the groups and of the colours
+    colors: {biobank: "#f47230"}     # optional; otherwise 8 colour-blind-checked colours in `order`
+    assign: {meta-analysis: [diamante2022, xue2018, scott2017], biobank: [finngen_r12]}   # values for many plots at once (or per
+                                                                                          # dataset, below); several values allowed
   access: {label: Data, order: [public, private]}
-  project: Project                   # just a label: values in alphabetical order
+  year: Year                         # just a label: values in alphabetical order
 # change them without rebuilding the plots: manhatty build config.yaml --index-only
 
 datasets:
-  - id: meta_abc                  # folder name: site/datasets/meta_abc/
-    label: "Meta-analysis of studies A, B and C"
-    description: "14 cohorts, METAL"
-    sumstats: meta.tsv.gz
-    columns: {chr: CHR, pos: BP, p: P, id: MARKER}      # optional; common spellings are detected
-    loci: loci.tsv                   # chr, start, end, lead_pos, lead_snp, p, gene[, status, flag, any extra column]
-    ld: ld.tsv                       # optional LD of each lead: lead, pop, chr, pos, r2 (`manhatty ld` makes it from PLINK panels)
-    info_columns: [OR, direction]    # extra loci columns in the locus panel
-    table_columns: [OR]              # ... and in the loci table
-    flag_label: "New"                # filter name for loci with a flag
-    loci_where: {stage: final}         # keep only matching rows of the loci table
+  - id: diamante2022                 # folder name: site/datasets/diamante2022/
+    label: "DIAMANTE 2022"
+    description: "Mahajan et al. 2022, Nat Genet · DIAMANTE European meta-analysis"
+    sumstats: diamante2022.tsv.gz
+    columns: {chr: chromosome, pos: base_pair_location, p: p_value, id: variant_id}   # optional; common spellings are detected
+    loci: diamante2022_loci.tsv      # chr, start, end, lead_pos, lead_snp, p, gene[, status, flag, any extra column]
+    ld: diamante2022_ld.tsv          # optional LD of each lead: lead, pop, chr, pos, r2 (`manhatty ld` makes it from PLINK panels)
+    info_columns: [nearest_genes, n_snps]   # extra loci columns in the locus panel
+    table_columns: [n_snps]          # ... and in the loci table
+    flag_label: "Flagged"            # filter name for loci with a flag
+    # loci_where: {stage: final}     # keep only matching rows of the loci table
     cases: 80154                     # tiles: cases, controls, variants and lambda (computed); or give `stats:` yourself
     controls: 853816
-    compare: {with: eur_eas, window: 250000, new: "new vs EUR + EAS", missing: "not genome-wide here"}
+    compare: {with: xue2018, window: 250000, new: "new vs Xue 2018", missing: "not genome-wide here"}
     loci_tracks:                     # loci of other plots as tracks
-      - {dataset: eur_eas, name: "EUR + EAS loci", color: "#7b4fb3"}
+      - {dataset: xue2018, name: "Xue 2018 loci", color: "#7b4fb3"}
     tracks:                          # rows for this dataset only
-      - {name: "Credible sets", file: credible_sets.tsv, color: "#7b4fb3"}
+      - {name: "Credible sets", file: diamante2022_credible_sets.tsv, color: "#7b4fb3"}
     tags: [T2D, meta-analysis]
-    annotations: {analysis: meta, access: private, project: "T2D"}   # + panel from `assign:` above
+    annotations: {access: public, year: "2022"}   # + design from `assign:` above
+  - {id: xue2018, label: "Xue 2018", sumstats: xue2018.tsv.gz, loci: xue2018_loci.tsv, cases: 62892, controls: 596424,
+     annotations: {access: public, year: "2018"}}
+  - {id: finngen_r12, label: "FinnGen R12", sumstats: finngen_r12.tsv.gz, loci: finngen_r12_loci.tsv, cases: 82878, controls: 403489,
+     annotations: {access: public, year: "2024"}}
+  - {id: scott2017, label: "Scott 2017 (DIAGRAM)", sumstats: scott2017.tsv.gz, loci: scott2017_loci.tsv, known: none,
+     cases: 26676, controls: 132532, annotations: {access: public, year: "2017"}}
 
-venns:                               # tab "Venns" on the main page; 2 or 3 sets of loci (plots of this config)
-  - id: meta_abc
-    title: "EUR vs EAS vs HIS loci"
-    sets: [{dataset: eur, label: EUR}, {dataset: eas, label: EAS}, {dataset: his, label: HIS}]
-    window: 250000                   # loci of different sets within this distance are one shared region
-    regions: {"EUR&EAS": eur_eas, "EUR&EAS&HIS": meta_abc}  # each overlap = the meta of those sets (missing: "no meta yet")
-    also: [meta_abc]              # plots offered for every region
+venns:                               # tab "Venns" on the main page
+  - id: t2d_shared                   # 2 or 3 sets: shared loci (regions that intersect are one locus)
+    mode: overlap
+    title: "Shared T2D loci"
+    sets: [{dataset: diamante2022, label: DIAMANTE}, {dataset: xue2018, label: Xue}, {dataset: finngen_r12, label: FinnGen}]
+    categories: [{dataset: scott2017, label: "Scott 2017"}]
+  - id: all_vs_all                   # every plot against every other: shared / row only / column only
+    mode: matrix
+    title: "All T2D GWAS, pairwise"
+    sets: all                        # or a list of dataset ids
+    window: 0                        # loci of two plots within this distance are one shared locus
+    color_by: design                 # annotation that colours the labels ...
+    tag_by: access                   # ... one shown as tags, and the row order (order_by, default [color_by, tag_by])
+  # meta mode: each overlap of the sets is a meta-analysis plot of this config, e.g.
+  # - {id: a_b, title: "Study A vs study B", sets: [{dataset: a, label: A}, {dataset: b, label: B}], regions: {"A&B": meta_ab}}
 
+locitables:                          # tab "Tables": reference tables of loci across analyses (manhatty build config.yaml --tables-only)
+  - id: t2d_reference
+    title: "T2D reference loci"
+    window: 250000                   # loci of the members with `loci:` within this distance are one locus
+    orient: risk                     # P, OR, 95% CI of the risk allele (or `file`: the file's effect allele)
+    main_lead: [diamante2022]        # the row's lead comes from this member when it has a locus there
+    groups:
+      - label: "Meta-analyses"
+        members:
+          - {id: diamante2022, label: "DIAMANTE 2022", kind: meta, sumstats: diamante2022.tsv.gz, loci: diamante2022_loci.tsv,
+             plot: diamante2022, cases: 80154, controls: 853816}
+          - {id: xue2018, label: "Xue 2018", kind: meta, sumstats: xue2018.tsv.gz, loci: xue2018_loci.tsv, plot: xue2018}
+      - label: "Biobank"
+        members:
+          - {id: finngen_r12, label: "FinnGen R12", kind: cohort, sumstats: finngen_r12.tsv.gz, plot: finngen_r12,
+             cases: 82878, controls: 403489}

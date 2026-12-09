@@ -165,19 +165,54 @@ cd t2d && manhatty build t2d.yaml
 
 ```bash
 manhatty build config.yaml                          # every plot of the config, the Venns and the main page
-manhatty build config.yaml --only his               # rebuild one plot; the others are left as they are
+manhatty build config.yaml --only xue2018           # rebuild one plot; the others are left as they are
 manhatty build config.yaml --venns-only             # recompute the Venns only
 manhatty build config.yaml --across-only            # recompute only the "Across datasets" panels
 manhatty build config.yaml --index-only             # main page only (title, annotations); no plot is rebuilt
+manhatty build config.yaml --tables-only            # loci tables only (`locitables:`)
 manhatty add site --id xue2018 --sumstats gwas.tsv.gz --loci loci.tsv --known known.tsv --ld ld.tsv --build GRCh37 --title "My GWAS"
-manhatty add site --id eas --sumstats eas.tsv.gz --ann panel=EAS --ann analysis=meta --ann access=private   # with annotations
+manhatty add site --id finngen_r12 --sumstats finngen.tsv.gz --ann design=biobank --ann access=public   # with annotations
 manhatty index site --title "My plots"              # rebuild the main page from the dataset folders
 manhatty refresh site                               # new manhatty version: page code + lead rsIDs updated, data not rebuilt
 manhatty sync site --to /path/to/shared/folder      # copy new or changed files to a mirror (e.g. Dropbox)
 manhatty ld --loci loci.tsv --panel EUR=g1000_eur --panel EAS=g1000_eas -o ld.tsv   # LD with PLINK 1.9
 manhatty single --sumstats gwas.tsv.gz --loci loci.tsv -o one.html                 # one file, no folder
-manhatty serve site                                 # optional local web server
+manhatty serve site                                 # local web server; with it, users can add notes and highlights
+manhatty user add site "Name" --image photo.png     # a person who can add notes (also: user ls site, user rm site "Name")
 ```
+
+## Loci tables, notes and users
+
+A `locitables:` entry in the config builds `locitables/<id>/locitable.html`: one reference table of the loci of several metas and their
+cohorts, each analysis at its own lead (P, OR, 95% CI, direction, heterogeneity, EAF), the main lead (with a flag when it is the lead of
+the preferred analysis, `main_lead:`), a Summary tab, and a formatted Excel download (two sheets, typed columns, progress bar). Every
+P links to that analysis's Manhattan plot at the variant; Back returns to the table as it was. See the docstring of `manhatty/locitable.py`.
+With the showcase data:
+
+```yaml
+locitables:
+  - id: t2d_reference
+    title: "T2D reference loci"
+    window: 250000                   # loci of the members with `loci:` within this distance are one locus
+    main_lead: [diamante2022]        # the row's lead comes from DIAMANTE when it has a locus there
+    groups:
+      - label: "Meta-analyses"
+        members:
+          - {id: diamante2022, label: "DIAMANTE 2022", kind: meta, sumstats: diamante2022.tsv.gz, loci: diamante2022_loci.tsv,
+             plot: diamante2022, cases: 80154, controls: 853816}
+          - {id: xue2018, label: "Xue 2018", kind: meta, sumstats: xue2018.tsv.gz, loci: xue2018_loci.tsv, plot: xue2018}
+      - label: "Biobank"
+        members:
+          - {id: finngen_r12, label: "FinnGen R12", kind: cohort, sumstats: finngen_r12.tsv.gz, plot: finngen_r12}
+```
+
+**Notes and highlights.** The site's owner adds the people (`manhatty user add`, with a picture). Opening the site asks *who is opening?*;
+the chosen person can then highlight loci and write notes, which everyone sees with the author's name, picture and time. Notes are a
+small file database in `shared/notes/`: **one file per user**, so two people writing at once never touch the same file and a synced
+folder (Dropbox, a network drive) never gets a conflicted copy. No server is needed: in Chrome or Edge, a page opened with a
+double-click saves notes itself once the person clicks **Enable saving** and picks the site folder (asked once per browser).
+`manhatty serve` also works. Browsers without folder access (Firefox, Safari) show the notes read-only. Builds and `sync` never copy or overwrite `shared/notes/`,
+so serve the shared copy that people use. The Excel download adds the highlight and the notes of each locus.
 
 ## Inputs
 
@@ -202,11 +237,13 @@ manhatty serve site                                 # optional local web server
   file holds only a subset of variants.
 - **Annotations:** `annotations:` in the config defines the categories of the main page, each with a `label`, an
   `order` and optional `colors` (otherwise a colour-blind-checked palette of 8 colours, in order). Set the values per
-  dataset (`annotations: {panel: EAS, analysis: meta}`) or for many plots at once (`assign: {EAS: [eas, cohort2]}`).
-  A plot can have several values, e.g. a trans-ancestry meta in EUR, EAS and AMR. After changing them, run
+  dataset (`annotations: {design: meta-analysis, access: public}`) or for many plots at once
+  (`assign: {biobank: [finngen_r12, ukb]}`). A plot can have several values, e.g. a meta-analysis of several ancestries. After changing them, run
   `manhatty build config.yaml --index-only`.
-- **Venns:** `venns:` in the config. In meta mode, each overlap is a meta-analysis (`regions: {"EUR&EAS": eur_eas}`).
-  `mode: overlap` shows the sets' shared loci, with optional `categories:`.
+- **Venns:** `venns:` in the config. In meta mode, each overlap is a meta-analysis (`regions: {"A&B": meta_ab}`).
+  `mode: overlap` shows the sets' shared loci, with optional `categories:`. `mode: matrix` compares every plot with every
+  other (shared / row only / column only), e.g. `{id: all_vs_all, mode: matrix, sets: all, color_by: design}` for the
+  four T2D GWAS.
 - **gnomAD (opt-in):** `gnomad:` adds the allele frequencies of the lead variants. Only the lead IDs are sent, and
   the answers are cached.
 
@@ -245,8 +282,8 @@ python -m venv .venv && .venv/Scripts/python -m pip install -e ".[dev]"
 .venv/Scripts/python -m pytest -q && .venv/Scripts/ruff check src tests
 ```
 
-The rule is that every feature a project needs is added
-here, in manhatty, and a project keeps only its data and its config.
+The rule is that every feature a project needs is added here, in manhatty, and a project keeps only its data and its
+config.
 
 ## License
 

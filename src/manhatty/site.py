@@ -8,6 +8,7 @@
   <site>/datasets/<id>/data/genome.js     thinned genome-wide points
   <site>/datasets/<id>/data/chr<N>.js     every variant of a chromosome (loaded when zoomed in)
   <site>/datasets/<id>/data/ld/<n>.js     r2 to the lead of locus n, per population
+  <site>/locitables/<id>/locitable.html   reference loci tables across metas and cohorts (config `locitables:`; manhatty.locitable)
 Data files call manhatty.put(key, value); the viewer waits for the key.
 """
 from __future__ import annotations
@@ -342,11 +343,15 @@ def write_index(site: str | Path, title: str | None = None, mirror: list | None 
             m.write_text(json.dumps(it), encoding="utf-8")
         items.append(it)
     venns = [json.loads(m.read_text(encoding="utf-8")) for m in sorted((site / "venns").glob("*/data/venn.json"))]
-    cat = {"title": title or old_title or "Manhattan plots", "date": date.today().isoformat(), "datasets": items, "venns": venns,
+    tables = [json.loads(m.read_text(encoding="utf-8")) for m in sorted((site / "locitables").glob("*/data/locitable.json"))]
+    cat = {"title": title or old_title or "Manhattan plots", "date": date.today().isoformat(), "datasets": items, "venns": venns, "tables": tables,
            "annotations": _ann_defs(annotations, items)}
     cat_old.write_text(json.dumps({"title": cat["title"], "mirror": mirror, "annotations": annotations}), encoding="utf-8")
     _js(site / "catalog.js", "catalog", cat)
     (site / "index.html").write_text(resources.files("manhatty").joinpath("index.html").read_text(encoding="utf-8"), encoding="utf-8")
+    from manhatty.notes import install_page_code, read_users
+    if read_users(site):   # notes code only for sites with users (`manhatty user add`); pages work without it
+        install_page_code(site)
     return site / "index.html"
 
 
@@ -602,11 +607,16 @@ def _chr_order(c) -> int:
 
 
 def build_site(cfg: dict, site: str | Path | None = None, only: list | None = None, venns_only: bool = False,
-               across_only: bool = False, index_only: bool = False) -> Path:
+               across_only: bool = False, index_only: bool = False, tables_only: bool = False) -> Path:
     """Build every dataset of the config, or only the ids in `only` (the other dataset folders are left as they are); `venns:` of the config
     are recomputed every time (venns_only: nothing else is rebuilt). index_only: only the main page (title, annotations of the plots)."""
     site = Path(site or cfg.get("site") or "manhatty_site")
     if index_only:
+        out = _index(site, cfg)
+        mirror_site(site)
+        return out
+    if tables_only:
+        _tables(cfg, site)
         out = _index(site, cfg)
         mirror_site(site)
         return out
@@ -661,13 +671,18 @@ def build_site(cfg: dict, site: str | Path | None = None, only: list | None = No
                     l.setdefault("rsid", rs.get((l["chr"], l["pos"]), ""))
         venns, specs = [], []
         for vs in cfg["venns"]:
-            sets_missing = {st["dataset"] for st in vs.get("sets") or []} & set(unavailable)
+            sets_missing = {st["dataset"] if isinstance(st, dict) else st for st in vs.get("sets") or [] if vs.get("sets") != "all"} & set(unavailable)
             if sets_missing:   # a set itself is missing: keep the Venn folder as it is
                 print(f"venn {vs.get('id')}: kept as it is until the loci of {', '.join(sorted(sets_missing))} exist", flush=True)
                 continue
             regs = {**(vs.get("links") or {}), **(vs.get("regions") or {})}
             late = {k: d for k, d in regs.items() if d in unavailable}
             use = {**vs, "links": {}, "regions": {k: d for k, d in regs.items() if d not in unavailable}}
+            if vs.get("mode") == "matrix":
+                v = compute_matrix_venn(vs, loci, labels, cfg.get("annotations") or {}, [i for i in ids if i not in unavailable])
+                venns.append(v)
+                specs.append(vs)
+                continue
             if vs.get("mode") == "overlap":
                 v = compute_overlap_venn(vs, loci, labels)
                 venns.append(v)
@@ -686,6 +701,9 @@ def build_site(cfg: dict, site: str | Path | None = None, only: list | None = No
         if stale.exists() and venns:
             stale.unlink()
         for v in venns:
+            if v.get("mode") == "matrix":
+                print(f"venn {v['id']} (all vs all matrix): {len(v['sets'])} analyses, {len(v['items'])} loci, window {v['window']:,} bp", flush=True)
+                continue
             if v.get("mode") == "overlap":
                 print(f"venn {v['id']} (shared loci): {v['n_unique']} loci; " + ", ".join(f"{k} {n}" for k, n in v["counts"].items()) +
                       "".join(f"; {c['label']}: {c['shared']} of the shared loci" for c in v.get("categories") or []) +
@@ -715,10 +733,19 @@ def build_site(cfg: dict, site: str | Path | None = None, only: list | None = No
         print("dataset", p.parent.name, "->", p, flush=True)
     if cfg.get("across", True):
         _across(cfg, site, D, ids, spec, loci, opts)
+    _tables(cfg, site)
     write_snp_index(site)
     out = _index(site, cfg)
     mirror_site(site)
     return out
+
+
+def _tables(cfg: dict, site: Path) -> None:
+    """Every `locitables:` entry of the config -> <site>/locitables/<id>/ (manhatty.locitable)."""
+    from manhatty.locitable import build_locitable
+    opts = {k: cfg.get(k) for k in ("known", "known_window")}
+    for t in cfg.get("locitables") or []:
+        build_locitable(t, site, opts, rsids=cfg.get("rsids"))
 
 
 def _index(site: Path, cfg: dict) -> Path:
@@ -1033,6 +1060,100 @@ def compute_overlap_venn(spec: dict, loci: dict, labels: dict) -> dict:
             "regions": {k: k for k in counts}, "also": [], "labels": labels, "counts": counts, "new": {}, "totals": totals, "items": items}
 
 
+def _ann_of(defs: dict) -> dict:
+    """Config `annotations:` with `assign: {value: [dataset ids]}` -> {key: {dataset id: [values]}}, plus each key's label and value order."""
+    out = {}
+    for k, d in (defs or {}).items():
+        d = d if isinstance(d, dict) else {"label": d}
+        m = {}
+        for val, members in (d.get("assign") or {}).items():
+            for i in members or []:
+                m.setdefault(str(i), []).append(str(val))
+        out[str(k)] = {"label": d.get("label") or str(k), "order": [str(x) for x in d.get("order") or []], "of": m,
+                       "colors": {str(a): b for a, b in (d.get("colors") or {}).items()}}
+    return out
+
+
+def _pair_counts(a: list[dict], b: list[dict], w: int) -> tuple[int, int, int]:
+    """Loci of two analyses merged into shared loci (regions that intersect, or lie within `w`; chained within the pair only): the number
+    found by both, by `a` only and by `b` only. The page (matrix.html) lists the same groups with the same sweep."""
+    def ck(c):
+        return (0, int(c)) if str(c).isdigit() else (1, str(c))
+    its = sorted([(l["chr"], l["s"], l["e"], 0) for l in a] + [(l["chr"], l["s"], l["e"], 1) for l in b], key=lambda t: (ck(t[0]), t[1], t[2]))
+    both = only_a = only_b = 0
+    cur = None
+    for c, s0, e0, side in its + [(None, 0, 0, -1)]:
+        if cur and c == cur[0] and s0 - w <= cur[1]:
+            cur[1] = max(cur[1], e0)
+            cur[2].add(side)
+            continue
+        if cur:
+            if cur[2] == {0, 1}:
+                both += 1
+            elif cur[2] == {0}:
+                only_a += 1
+            else:
+                only_b += 1
+        cur = [c, e0, {side}] if side >= 0 else None
+    return both, only_a, only_b
+
+
+def compute_matrix_venn(spec: dict, loci: dict, labels: dict, annotations: dict, ids: list) -> dict:
+    """All analyses against all (`mode: matrix`): for every pair, the loci of the two are merged (regions that intersect, or within `window`,
+    default 0) and counted as shared, row only and column only. `sets: all` (default) = every plot with loci, else a list of dataset ids or
+    {dataset, label}. `color_by` (default `analysis`) colours the labels by that annotation; `tag_by` (default `panel`) adds its values as
+    tags; `order_by` (default [color_by, tag_by]) orders the rows by those annotations' value order, then config order."""
+    w = int(spec.get("window", 0))
+    S = spec.get("sets") or "all"
+    if S == "all":
+        sets = [{"dataset": i} for i in ids if loci.get(i)]
+    else:
+        sets = [st if isinstance(st, dict) else {"dataset": st} for st in S]
+        for st in sets:
+            if st["dataset"] not in loci:
+                raise ValueError(f"venn {spec.get('id')}: set {st['dataset']!r} is not a dataset of the config (or its loci are missing)")
+    A = _ann_of(annotations)
+    cb, tb = spec.get("color_by", "analysis"), spec.get("tag_by", "panel")
+    ob = spec.get("order_by") or [x for x in (cb, tb) if x]
+
+    def vals(key, d):
+        return (A.get(key) or {}).get("of", {}).get(d, [])
+
+    def rank(key, d):
+        o = (A.get(key) or {}).get("order", [])
+        v = vals(key, d)
+        return min((o.index(x) if x in o else len(o) for x in v), default=len(o) + 1)
+    pos = {i: n for n, i in enumerate(ids)}
+    sets.sort(key=lambda st: tuple(rank(k, st["dataset"]) for k in ob) + (pos.get(st["dataset"], 1e9),))
+    for st in sets:
+        st["label"] = st.get("label") or labels.get(st["dataset"], st["dataset"])
+        st["n"] = len(loci[st["dataset"]])
+        st["color"] = (vals(cb, st["dataset"]) or [""])[0]
+        st["tags"] = vals(tb, st["dataset"])
+    k = len(sets)
+    shared = [[0] * k for _ in range(k)]
+    uniq = [[0] * k for _ in range(k)]
+    for i in range(k):
+        shared[i][i] = sets[i]["n"]
+        for j in range(i + 1, k):
+            b, oa, ob_ = _pair_counts(loci[sets[i]["dataset"]], loci[sets[j]["dataset"]], w)
+            shared[i][j] = shared[j][i] = b
+            uniq[i][j], uniq[j][i] = oa, ob_
+    items = [{"set": n, "dataset": st["dataset"], "chr": l["chr"], "s": l["s"], "e": l["e"], "pos": l["pos"], "gene": l["gene"],
+              "lead": l["lead"], "rsid": l.get("rsid", ""), "p": l["p"], "status": l.get("status", "")}
+             for n, st in enumerate(sets) for l in loci[st["dataset"]]]
+    pal = ["#2a78d6", "#d9690a", "#1baf7a", "#b04fb5", "#e34948", "#6250d6", "#008300", "#e87ba4"]
+    cdef = A.get(cb) or {}
+    cv = list(dict.fromkeys(cdef.get("order", []) + [st["color"] for st in sets if st["color"]]))
+    colors = {x: cdef.get("colors", {}).get(x) or pal[n % len(pal)] for n, x in enumerate(cv)}
+    return {"id": _safe_id(spec.get("id") or "matrix"), "mode": "matrix", "title": spec.get("title") or spec.get("id") or "All vs all",
+            "description": spec.get("description", ""), "window": w, "sets": sets, "shared": shared, "uniq": uniq, "items": items,
+            "labels": labels, "color_by": {"key": cb, "label": cdef.get("label", cb), "colors": colors},
+            "tag_by": {"key": tb, "label": (A.get(tb) or {}).get("label", tb), "order": (A.get(tb) or {}).get("order", [])},
+            "regions": {}, "counts": {}, "n_unique": len(items),
+            "all_source": "pairwise: loci of the two analyses whose regions intersect" + (f" or lie within {w:,} bp" if w else "")}
+
+
 def write_venn(site: Path, v: dict, spec: dict | None = None) -> Path:
     """<site>/venns/<id>/: venn.html (the page), data/venn.js (everything the page needs), data/venn.json (summary + the definition, read by
     the main page), data/loci.tsv (every locus of every region)."""
@@ -1047,6 +1168,21 @@ def write_venn(site: Path, v: dict, spec: dict | None = None) -> Path:
     summary["n_entries"] = len(v["items"])
     summary["definition"] = {k: val for k, val in (spec or {}).items()}
     (data / "venn.json").write_text(json.dumps(summary, indent=1, ensure_ascii=False, default=str), encoding="utf-8")
+    if v.get("mode") == "matrix":
+        L = v["sets"]
+        rows = []
+        for i, a in enumerate(L):
+            for j, b in enumerate(L):
+                if i != j:
+                    rows.append({"row": a["label"], "column": b["label"], "row_dataset": a["dataset"], "column_dataset": b["dataset"],
+                                 "shared": v["shared"][i][j], "row_unique": v["uniq"][i][j], "column_unique": v["uniq"][j][i],
+                                 "row_loci": a["n"], "column_loci": b["n"]})
+        pd.DataFrame(rows).to_csv(data / "matrix.tsv", sep="\t", index=False)
+        pd.DataFrame([{"analysis": v["labels"].get(it["dataset"], it["dataset"]), "dataset": it["dataset"], "gene": it["gene"], "chr": it["chr"],
+                       "start": it["s"], "end": it["e"], "lead": it["lead"], "rsid": it["rsid"], "p": it["p"], "status": it["status"]}
+                      for it in v["items"]]).to_csv(data / "loci.tsv", sep="\t", index=False)
+        (out / "venn.html").write_text(resources.files("manhatty").joinpath("matrix.html").read_text(encoding="utf-8"), encoding="utf-8")
+        return out / "venn.html"
     if v.get("mode") == "overlap":
         cl = {i: g.get("cats", []) for i, g in enumerate(v["groups"])}
         pd.DataFrame([{"shared_locus": it["group"] + 1, "region": it["key"].replace("&", " & ") or "only in categories", "set": it["set"],
@@ -1072,14 +1208,16 @@ def mirror_targets(site: str | Path) -> list:
 
 def mirror_site(site: str | Path, dests: list | None = None) -> None:
     """Copy the site to each mirror folder (e.g. a shared Dropbox folder): new or changed files only (size or time). Files that exist only
-    in the mirror are left alone."""
+    in the mirror are left alone. Never copied: caches (`_cache` folders) and the notes (shared/notes/), which live in the copy people use
+    with `manhatty serve` and must not be overwritten by a build."""
     import shutil
     site = Path(site)
     for d in dests if dests is not None else mirror_targets(site):
         dest = Path(d)
         n = 0
         for f in site.rglob("*"):
-            if not f.is_file() or "_cache" in f.relative_to(site).parts:
+            rel = f.relative_to(site).parts
+            if not f.is_file() or "_cache" in rel or rel[:2] == ("shared", "notes"):
                 continue
             t = dest / f.relative_to(site)
             st = f.stat()

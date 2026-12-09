@@ -112,9 +112,10 @@ a.card{position:relative;border-left-width:5px}a.card.picked{border-color:var(--
 #ltab tr:hover td{background-image:linear-gradient(var(--sel),var(--sel))}#ltab tr.hl td{background-image:linear-gradient(var(--sel),var(--sel));background-color:var(--sel)}
 #ltab tr.hl td.stk{box-shadow:inset 3px 0 0 var(--known)}
 </style>
+<!--theme-early--><script>try{document.documentElement.dataset.theme=localStorage.getItem('mh-theme')||'light'}catch(e){document.documentElement.dataset.theme='light'}</script>
 </head>
 <body>
-<header><h1 id="ttl">Manhattan plots</h1><span class="muted" id="sub"></span></header>
+<header><h1 id="ttl">Manhattan plots</h1><span class="muted" id="sub"></span><span style="margin-left:auto" id="people"></span></header>
 <nav class="tabs" id="tabs"></nav>
 <section id="tab-plots">
  <div class="bar"><div class="look"><input id="lk" placeholder="Look up an rsID, gene or chr:pos in every plot" size="42" autocomplete="off" spellcheck="false">
@@ -125,7 +126,7 @@ a.card{position:relative;border-left-width:5px}a.card.picked{border-color:var(--
  <div class="bar"><input id="q" placeholder="Filter plots: title, build, population, tag…" size="34" autocomplete="off">
   <select id="sort"><option value="title">Sort: title</option><option value="loci">Sort: most loci</option><option value="novel">Sort: most novel</option><option value="date">Sort: newest</option></select>
   <span id="annsel"></span>
-  <button id="theme" title="Switch light / dark">◐</button></div>
+  <button id="theme" title="Switch light / dark">◐ Theme</button></div>
  <div class="abar" id="abar"></div>
  <div class="selbar" id="selbar"></div>
  <div class="legend cl" id="clegend"></div>
@@ -139,6 +140,10 @@ a.card{position:relative;border-left-width:5px}a.card.picked{border-color:var(--
  <div id="lplot"></div>
  <div class="panel" id="ltab"></div>
 </section>
+<section id="tab-tables" hidden>
+ <div class="bar"><input id="tq" placeholder="Search tables…" size="30" autocomplete="off"></div>
+ <div class="grid" id="tgrid"></div>
+</section>
 <section id="tab-venns" hidden>
  <div class="bar"><input id="vq" placeholder="Search Venns…" size="30" autocomplete="off"></div>
  <div class="grid" id="vgrid"></div>
@@ -147,19 +152,20 @@ a.card{position:relative;border-left-width:5px}a.card.picked{border-color:var(--
 window.manhatty={_s:{},_u:{},put(k,v){const s=document.currentScript;if(s&&s.dataset.u)this._u[s.dataset.u]=v;else this._s[k]=v}};
 </script>
 <script src="catalog.js"></script>
+<script src="shared/people.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-const C=manhatty._s.catalog,V=(C&&C.venns)||[];
+const C=manhatty._s.catalog,V=(C&&C.venns)||[],TB=(C&&C.tables)||[];
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function fmt(v){return typeof v==='number'?v.toLocaleString():esc(v)}
 const fmtP=p=>p==null||isNaN(p)?'–':(p<1e-3?p.toExponential(1).replace('e','×10^').replace(/\^(-?)(\d+)/,(m,s,d)=>'⁻'.repeat(s?1:0)+[...d].map(x=>'⁰¹²³⁴⁵⁶⁷⁸⁹'[x]).join('')):p.toPrecision(2));
 // ---------------------------------------------------------------- tabs (#plots, #venns/<id>/<key>)
-const TABS=[['plots','Manhattan plots',C?C.datasets.length:0],['loci','Loci',''],['venns','Venns',V.length]];
+const TABS=[['plots','Manhattan plots',C?C.datasets.length:0],['loci','Loci','']].concat(TB.length?[['tables','Loci tables',TB.length]]:[]).concat([['venns','Venns',V.length]]);
 let TAB='plots';
 function setTab(t,push){TAB=t;$('tabs').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
  TABS.forEach(x=>$('tab-'+x[0]).hidden=x[0]!==t);if(push)history.replaceState(null,'','#'+t);
- if(t==='venns')renderVenn();else if(t==='loci')renderLoci();else render()}
+ if(t==='venns')renderVenn();else if(t==='tables')renderTables();else if(t==='loci')renderLoci();else render()}
 $('tabs').innerHTML=TABS.map(t=>`<button data-t="${t[0]}">${t[1]}<span class="cnt">${t[2]}</span></button>`).join('');
 $('tabs').onclick=e=>{const b=e.target.closest('button');if(b)setTab(b.dataset.t,true)};
 // ---------------------------------------------------------------- plots tab
@@ -421,19 +427,30 @@ function renderVenn(){
  const L=V.filter(v=>{const h=JSON.stringify([v.title,v.description,v.sets.map(s=>[s.label,s.title])]).toLowerCase();return q.every(w=>h.includes(w))});
  $('vgrid').innerHTML=L.map(v=>`<a class="card" href="venns/${encodeURIComponent(v.id)}/venn.html"><h2>${esc(v.title)}</h2>
   ${v.description?`<div class="vdesc">${esc(v.description)}</div>`:''}${miniVenn(v)}
-  <div class="tags">${v.sets.map((s,i)=>`<span class="tag"><span class="dot" style="background:${css('--s'+i)}"></span>${esc(s.label)}: ${esc(s.title)}</span>`).join('')}
-   ${v.mode==='overlap'?`<span class="tag" title="shared loci counted once">${v.n_loci} loci</span><span class="tag">shared loci (no metas)</span>`:`<span class="tag" title="unique loci across all analyses">${v.n_loci} unique loci</span><span class="tag">${Object.keys(v.regions).length} analyses</span>`}</div>
+  ${v.mode==='matrix'?`<div class="tags"><span class="tag">all vs all matrix</span><span class="tag">${v.sets.length} analyses</span><span class="tag">${v.n_loci} loci in all</span><span class="tag">shared · row only · column only</span></div>`:`<div class="tags">${v.sets.map((s,i)=>`<span class="tag"><span class="dot" style="background:${css('--s'+i)}"></span>${esc(s.label)}: ${esc(s.title)}</span>`).join('')}
+   ${v.mode==='overlap'?`<span class="tag" title="shared loci counted once">${v.n_loci} loci</span><span class="tag">shared loci (no metas)</span>`:`<span class="tag" title="unique loci across all analyses">${v.n_loci} unique loci</span><span class="tag">${Object.keys(v.regions).length} analyses</span>`}</div>`}
   <p class="muted">${esc(v.date||'')} · venns/${esc(v.id)}/</p></a>`).join('')||
   (V.length?'<div class="empty">No Venn matches.</div>':'<div class="empty">No Venns yet. Add <code>venns:</code> to the config and run <code>manhatty build config.yaml --venns-only</code>; each Venn is written to <code>venns/&lt;id&gt;/</code>.</div>')}
 $('vq').oninput=renderVenn;
+// ---------------------------------------------------------------- Loci tables tab: one card per locitables/<id>/ folder
+function renderTables(){const q=($('tq').value||'').trim().toLowerCase().split(/\s+/).filter(Boolean);
+ const L=TB.filter(t=>{const h=JSON.stringify([t.title,t.description,t.members.map(m=>m.label)]).toLowerCase();return q.every(w=>h.includes(w))});
+ $('tgrid').innerHTML=L.map(t=>`<a class="card" href="locitables/${encodeURIComponent(t.id)}/locitable.html"><h2>${esc(t.title)}</h2>
+  ${t.description?`<p>${esc(t.description)}</p>`:''}
+  <div class="tags"><span class="tag">${t.n_loci} loci</span>${t.has_status?`<span class="tag">${t.known} known · ${t.novel} novel</span>`:''}
+   ${t.groups.map(g=>`<span class="tag">${esc(g.label)}: ${t.members.filter(m=>t.groups[m.group]===g).length}</span>`).join('')}<span class="tag">Excel export</span></div>
+  <p class="muted">${esc(t.date||'')} · locitables/${esc(t.id)}/</p></a>`).join('')||'<div class="empty">No table matches.</div>'}
+$('tq').oninput=renderTables;
+if(window.People)People.init('',{chip:'people'});
 // ---------------------------------------------------------------- theme, start
 $('theme').onclick=()=>{const r=document.documentElement,dark=r.dataset.theme?r.dataset.theme==='dark':matchMedia('(prefers-color-scheme: dark)').matches;
  r.dataset.theme=dark?'light':'dark';try{localStorage.setItem('mh-theme',r.dataset.theme)}catch(e){}setTab(TAB);if(!$('lkres').hidden)lookup()};
-try{const t=localStorage.getItem('mh-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}
+try{const t=localStorage.getItem('mh-theme');document.documentElement.dataset.theme=t||'light'}catch(e){}
 addEventListener('resize',()=>{if(TAB==='plots')render();else if(TAB==='loci')renderLoci()});
 render();
 if(location.hash.startsWith('#q=')){setTab('plots');$('lk').value=decodeURIComponent(location.hash.slice(3));lookup()}
 else if(location.hash==='#loci')setTab('loci');
+else if(location.hash==='#tables'&&TB.length)setTab('tables');
 else{const h=decodeURIComponent(location.hash.slice(1)).split('/');if(h[0]==='venns'){if(h[1]){location.replace('venns/'+encodeURIComponent(h[1])+'/venn.html'+(h[2]?'#'+encodeURIComponent(h[2]):''));}else setTab('venns')}else setTab('plots')}
 </script>
 </body>

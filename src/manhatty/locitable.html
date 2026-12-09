@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loci table</title>
+<style>
+:root{--bg:#f7f8fa;--card:#fff;--ink:#1c2430;--ink2:#56606e;--muted:#8a93a0;--line:#d5dae1;--chip:#eef1f5;--known:#2a78d6;--novel:#d9690a;
+ --gw:rgba(220,60,60,.16);--su:rgba(242,140,40,.15);--nm:rgba(42,120,214,.07);--sel:rgba(42,120,214,.10)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12161c;--card:#1b2129;--ink:#e6eaf0;--ink2:#a9b2be;--muted:#7d8794;--line:#333c48;
+ --chip:#242c36;--known:#4f8fdc;--novel:#d8782c;--gw:rgba(240,112,112,.22);--su:rgba(216,120,44,.20);--nm:rgba(79,143,220,.10);--sel:rgba(79,143,220,.16)}}
+:root[data-theme="dark"]{--bg:#12161c;--card:#1b2129;--ink:#e6eaf0;--ink2:#a9b2be;--muted:#7d8794;--line:#333c48;--chip:#242c36;--known:#4f8fdc;--novel:#d8782c;
+ --gw:rgba(240,112,112,.22);--su:rgba(216,120,44,.20);--nm:rgba(79,143,220,.10);--sel:rgba(79,143,220,.16)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{padding:16px 20px 4px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline}
+h1{margin:0;font-size:20px;font-weight:650}.muted{color:var(--muted);font-size:12px}a{color:var(--known)}
+.top{display:flex;align-items:center;gap:10px;padding:4px 20px 10px;flex-wrap:wrap}
+.tabs{display:flex;gap:4px;padding:4px;border-radius:12px;background:var(--chip);border:1px solid var(--line)}
+.tabs button{border:0;background:none;color:var(--ink2);font:inherit;font-weight:600;padding:7px 16px;border-radius:9px;cursor:pointer}
+.tabs button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.sp{flex:1}
+a.nav,button.nav{display:inline-flex;align-items:center;gap:4px;font:inherit;font-size:13px;font-weight:600;padding:7px 12px;border-radius:9px;border:1px solid var(--line);
+ background:var(--card);color:var(--ink);text-decoration:none;cursor:pointer}a.nav:hover,button.nav:hover{border-color:var(--known);color:var(--known)}
+input,select,button{font:inherit;font-size:13px;padding:5px 10px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px}
+button{cursor:pointer}button.pri{background:var(--known);border-color:var(--known);color:#fff;font-weight:600}
+section{padding:0 20px 30px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:14px}
+.panel h2{font-size:15px;margin:0 0 10px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-bottom:14px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.kpi b{display:block;font-size:26px;font-weight:650;font-variant-numeric:tabular-nums;line-height:1.15}.kpi span{font-size:12px;color:var(--ink2)}
+.cols2{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:1100px){.cols2{grid-template-columns:1fr}}
+table.s{border-collapse:collapse;width:100%;font-size:13px}
+table.s th{text-align:left;font-weight:600;color:var(--ink2);font-size:12px;border-bottom:1px solid var(--line);padding:5px 8px}
+table.s td{border-bottom:1px solid var(--line);padding:5px 8px;vertical-align:top}table.s td.r,table.s th.r{text-align:right;font-variant-numeric:tabular-nums}
+.sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:0}
+.barc{display:inline-block;height:8px;border-radius:4px;background:var(--known);opacity:.55;vertical-align:1px;margin-right:6px}
+dl{margin:0;display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;font-size:13px}dt{font-weight:600;color:var(--ink2)}dd{margin:0}
+.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.gtog label{font-size:12px;color:var(--ink2);margin-right:10px;white-space:nowrap}
+.tw{overflow:auto;max-height:calc(100vh - 210px);border:1px solid var(--line);border-radius:12px;background:var(--card)}
+table.L{border-collapse:separate;border-spacing:0;font-size:12px;width:max-content}
+table.L th{position:sticky;background:var(--card);z-index:2;padding:4px 7px;border-bottom:1px solid var(--line);white-space:nowrap;font-weight:600;text-align:left}
+table.L thead tr:nth-child(1) th{top:0;height:24px;color:#fff;text-align:center}
+table.L thead tr:nth-child(2) th{top:24px;height:24px;text-align:center;font-size:12px}
+table.L thead tr:nth-child(3) th{top:48px;font-size:11px;color:#000;font-weight:700;cursor:pointer;user-select:none;vertical-align:bottom;text-align:center;padding:6px 3px}
+table.L thead tr:nth-child(3) th .vl{display:inline-block;writing-mode:vertical-rl;transform:rotate(180deg);white-space:normal;max-height:150px;line-height:1.2;text-align:left}
+table.L thead tr:nth-child(3) th:hover{color:#000;text-decoration:underline}
+table.L th.sort::after{content:"▾";display:block}table.L th.sort.up::after{content:"▴"}
+table.L td{padding:3px 7px;border-bottom:1px solid var(--line);white-space:nowrap}
+table.L td.n,table.L td.p,table.L td.or,table.L td.pos,table.L td.num1,table.L td.num2,table.L td.num3,table.L td.int{text-align:right;font-variant-numeric:tabular-nums}
+table.L td.dir{font-family:ui-monospace,Consolas,monospace;letter-spacing:.5px}
+table.L td.allele{text-align:center;font-family:ui-monospace,Consolas,monospace}
+table.L .bl{border-left:1px solid var(--line)}
+table.L td.gw{background:var(--gw);font-weight:650}table.L td.su{background:var(--su)}table.L td.nm{background:var(--nm)}
+table.L td.na{color:var(--muted)}table.L td.bool{text-align:center}table.L td.ci{text-align:right;font-variant-numeric:tabular-nums}.yes{color:#1a8a5a;font-weight:650}.no{color:var(--muted)}table.L i.nl{color:var(--muted);font-size:11px}
+table.L a.pl{color:inherit;text-decoration:none;border-bottom:1px dotted var(--muted)}table.L a.pl:hover{color:var(--known);border-bottom-color:var(--known)}
+table.L .st0{position:sticky;left:0;z-index:1;background:var(--card)}table.L .st1{position:sticky;left:42px;z-index:1;background:var(--card);border-right:1px solid var(--line)}
+table.L thead .st0,table.L thead .st1{z-index:4}
+table.L td.st0{min-width:42px}table.L td.st1{min-width:120px;font-weight:600}
+table.L tbody tr:hover td{background-image:linear-gradient(var(--sel),var(--sel))}
+.tag{display:inline-block;font-size:11px;padding:0 7px;border-radius:9px;background:var(--chip);color:var(--ink2)}
+.tag.known{background:rgba(42,120,214,.15);color:var(--known)}.tag.novel{background:rgba(217,105,10,.15);color:var(--novel)}
+.key{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--ink2);margin:8px 2px 0}.key i{display:inline-block;width:18px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+/* notes: highlight on the sticky locus cells, note badge, drawer */
+table.L tr[data-h] td.st0{box-shadow:inset 4px 0 0 var(--hlc)}table.L tr[data-h] td.st0,table.L tr[data-h] td.st1{background:var(--hlbg)}
+.nb{margin-left:6px;border:1px solid var(--line);background:var(--card);border-radius:10px;font-size:11px;padding:0 6px;cursor:pointer;color:var(--ink2);vertical-align:1px}
+.nb.has{border-color:var(--known);color:var(--known);font-weight:650}.nb.none{opacity:0}tr:hover .nb.none{opacity:.75}
+#dr{position:fixed;top:0;right:0;bottom:0;width:min(400px,94vw);background:var(--card);border-left:1px solid var(--line);box-shadow:-8px 0 30px rgba(0,0,0,.15);z-index:40;
+ display:flex;flex-direction:column}#dr[hidden]{display:none}
+#dr .dh{padding:14px 16px;border-bottom:1px solid var(--line);display:flex;align-items:flex-start;gap:10px}#dr .dh h3{margin:0;font-size:16px}#dr .dh .x{margin-left:auto}
+#dr .db{padding:12px 16px;overflow:auto;flex:1}#dr .sw2{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:4px 0 12px}
+#dr .sw2 button{width:26px;height:26px;border-radius:50%;padding:0;border:2px solid var(--line)}#dr .sw2 button.on{border-color:var(--ink);box-shadow:0 0 0 2px var(--card) inset}
+#dr .nt{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}#dr .nt .tx{white-space:pre-wrap;font-size:13px;margin-top:2px;overflow-wrap:anywhere}
+#dr .nt .meta{font-size:11px;color:var(--muted)}#dr .nt .del{margin-left:6px;border:0;background:none;color:var(--muted);cursor:pointer;font-size:11px;padding:0;text-decoration:underline}
+#dr .df{padding:12px 16px;border-top:1px solid var(--line)}#dr textarea{width:100%;min-height:80px;font:inherit;font-size:13px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);resize:vertical}
+#dr .ro{font-size:12px;color:var(--muted)}
+#ov{position:fixed;inset:0;background:rgba(10,14,20,.45);display:flex;align-items:center;justify-content:center;z-index:50}
+#ov[hidden]{display:none}
+#ov .box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;width:min(420px,90vw);box-shadow:0 10px 40px rgba(0,0,0,.25)}
+#ov .track{height:10px;border-radius:5px;background:var(--chip);overflow:hidden;margin:12px 0 8px}
+#ov .fill{height:100%;width:0;background:var(--known);border-radius:5px;transition:width .12s}
+#ov .row{display:flex;justify-content:space-between;font-size:12px;color:var(--ink2)}
+.empty{padding:30px;color:var(--muted);text-align:center}
+table.pubt th.grp{text-align:center;color:var(--ink);border-bottom:1px solid var(--line)}table.pubt .gs{border-left:1px solid var(--line)}table.pubt td,table.pubt th{white-space:nowrap}table.pubt td:first-child{white-space:normal;min-width:220px}
+a.fx{color:inherit;text-decoration:none;border-bottom:1px dotted var(--known);cursor:pointer}a.fx:hover{color:var(--known)}.kpi a.fx{border-bottom-width:2px}
+#fxc .chip{display:inline-flex;align-items:center;gap:6px;background:var(--sel);border:1px solid var(--known);color:var(--ink);border-radius:9px;padding:3px 4px 3px 10px;font-size:12px}
+#fxc .chip button{border:0;background:none;padding:0 6px;color:var(--known);font-weight:700}
+.tag.gws{background:rgba(26,138,90,.15);color:#1a8a5a}.tag.sug{background:rgba(217,105,10,.15);color:var(--novel)}.tag.ns{background:var(--chip);color:var(--ink2)}
+:root{--s1:#257de0;--s2:#f47230;--s3:#00b894}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--s1:#338ced;--s2:#e76624;--s3:#00a888}}
+:root[data-theme="dark"]{--s1:#338ced;--s2:#e76624;--s3:#00a888}
+.charts{display:grid;grid-template-columns:1fr 1fr;gap:18px}@media(max-width:1100px){.charts{grid-template-columns:1fr}}
+.chart{position:relative}.chart h3{font-size:13px;margin:0 0 2px}.chart svg{width:100%;height:auto;display:block;overflow:visible}
+.chart text{font-size:11px;fill:var(--ink2)}.chart .ax line,.chart .ax path{stroke:var(--line)}.chart .gl{stroke:var(--line);stroke-dasharray:2 3}
+.chart .ref{stroke:var(--muted);stroke-dasharray:4 3}.chart .xh{stroke:var(--muted)}
+.lgd{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--ink2);margin:4px 0 6px}.lgd i{display:inline-block;width:18px;height:0;border-top:2px solid;margin-right:5px;vertical-align:3px}
+.tip{position:absolute;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:12px;box-shadow:0 4px 14px rgba(0,0,0,.15);white-space:nowrap;z-index:5}
+.tip[hidden]{display:none}
+</style>
+<!--theme-early--><script>try{document.documentElement.dataset.theme=localStorage.getItem('mh-theme')||'light'}catch(e){document.documentElement.dataset.theme='light'}</script>
+</head>
+<body>
+<header><h1 id="ttl">Loci table</h1><span class="muted" id="sub"></span></header>
+<div class="top"><a class="nav" href="../../index.html#tables" title="The site's main page (all plots and tables)">⌂ Home</a>
+ <button class="nav" id="back" title="Back to the previous view (Alt+←)">← Back</button><nav class="tabs" id="tabs"><button data-t="summary" class="on">Summary</button><button data-t="loci">Loci</button></nav>
+ <span class="sp"></span><span id="people"></span><button class="pri" id="xlsx" title="Formatted Excel workbook: a Summary sheet and a Loci sheet (the rows and groups shown)">Download Excel</button>
+ <button id="tsv">Download TSV</button><button id="theme" title="Switch light / dark">◐ Theme</button></div>
+<section id="tab-summary"></section>
+<section id="tab-loci" hidden>
+ <div class="bar"><input id="q" placeholder="Filter: gene, rsID, chr, chr:pos…" size="30" autocomplete="off" spellcheck="false">
+  <select id="fst"><option value="">Known and novel</option><option value="known">Known only</option><option value="novel">Novel only</option></select>
+  <select id="fnt"><option value="">All loci</option><option value="hl">Highlighted</option><option value="notes">With notes</option><option value="mine">My notes or highlights</option></select>
+  <select id="fin"></select><span id="fxc"></span><span class="gtog" id="gtog"></span><span class="muted" id="cnt"></span></div>
+ <div class="tw" id="tw"></div>
+ <div class="key"><span><i style="background:var(--gw)"></i>P &lt; 5×10⁻⁸</span><span><i style="background:var(--su)"></i>P &lt; 10⁻⁵</span>
+  <span><i style="background:var(--nm)"></i>P &lt; 0.05</span><span id="okey"></span></div>
+</section>
+<aside id="dr" hidden><div class="dh"><div><h3 id="drt"></h3><div class="muted" id="drs"></div></div><button class="x" id="drx" title="Close">✕</button></div>
+ <div class="db"><div class="muted">Highlight (shared; the latest choice of anyone wins)</div><div class="sw2" id="drh"></div><div class="muted" id="drhw"></div>
+  <div class="muted" style="margin-top:14px">Notes</div><div id="drn"></div></div>
+ <div class="df" id="drf"></div></aside>
+<div id="ov" hidden><div class="box"><b>Writing the Excel file</b><div class="track"><div class="fill" id="ovf"></div></div>
+ <div class="row"><span id="ovt">Starting…</span><span id="ovp">0%</span></div></div></div>
+<script>window.manhatty={_s:{},put(k,v){this._s[k]=v}};</script>
+<script src="data/locitable.js"></script>
+<script src="xlsx.js"></script>
+<script src="../../shared/people.js"></script>
+<script>
+const $=id=>document.getElementById(id),D=manhatty._s.locitable;
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sup=d=>[...String(d)].map(x=>x==='-'?'⁻':'⁰¹²³⁴⁵⁶⁷⁸⁹'[x]).join('');
+function fmtP(p){if(p==null||isNaN(p))return '';if(p>=1e-3)return p.toPrecision(2);const [m,e]=p.toExponential(1).split('e');return m+'×10'+sup(+e)}
+const PAL=['2A78D6','D9690A','1BAF7A','B04FB5','E34948','6250D6','008300','E87BA4'],LOCUS='44546A';
+const tint=(h,f)=>{const n=parseInt(h,16),r=n>>16,g=n>>8&255,b=n&255,m=x=>Math.round(x+(255-x)*f).toString(16).padStart(2,'0');return (m(r)+m(g)+m(b)).toUpperCase()};
+const gcol=g=>g<0?LOCUS:PAL[g%PAL.length];
+// header shades: the analyses of a group alternate lighter / darker, so each analysis's columns stand apart (header rows only)
+const alt=b=>b<0?0:B.slice(0,b).filter(x=>x.group===B[b].group).length%2;
+const sh2=b=>tint(gcol(b<0?-1:B[b].group),alt(b)?.5:.8),sh3=b=>tint(gcol(b<0?-1:B[b].group),alt(b)?.74:.92);
+const KIND={meta:'Meta-analysis',mrmega:'MR-MEGA',cohort:'Cohort'};
+// a summary number that opens the Loci table filtered to the rows it counts: conditions [column key, op, value], op eq / not / has (in a
+// comma list) / inc (contains) / any (value = column keys, any of them TRUE)
+let FX=null;
+const HAS=k=>D.columns.some(c=>c.key===k);
+const OUR=()=>HAS('source')?[['source','eq','Our loci']]:[];
+const fxa=(v,c,l)=>v==null||v===''?'–':`<a class="fx" href="#" data-fx="${esc(JSON.stringify({l,c}))}" title="Show these loci in the Loci table">${typeof v==='number'?nf(v):v}</a>`;
+const nf=x=>x==null?'–':Number(x).toLocaleString();
+if(!D){document.body.innerHTML='<div class="empty">data/locitable.js is missing: rebuild with <code>manhatty build config.yaml --tables-only</code>.</div>'}
+document.title=D.title;$('ttl').textContent=D.title;
+$('sub').textContent=`${D.n_loci} loci · ${D.members.length} analyses in ${D.groups.length} groups · ${D.date}`;
+// ------------------------------------------------------------- tabs
+let TAB='summary';
+function showTab(t){TAB=t;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
+ $('tab-summary').hidden=t!=='summary';$('tab-loci').hidden=t!=='loci';if(t==='loci')renderLoci()}
+function setTab(t){showTab(t);commit(true)}
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.t!==TAB)setTab(b.dataset.t)};
+// ------------------------------------------------------------- summary
+const metas=D.members.filter(m=>m.kind!=='cohort'),cohorts=D.members.filter(m=>m.kind==='cohort');
+function defs(){const d=[
+ ['Locus','Loci of '+D.loci_sets.join(', ')+` merged: regions that overlap or lie within ${(D.window/1000).toLocaleString()} kb of each other are one locus. Start and end span every merged region.`],
+ ['Main lead',(D.main_lead&&D.main_lead.length?`The lead of the ${D.main_lead.join(' / ')} analysis when it has a genome-wide locus here (“${D.main_label}” TRUE); otherwise the lead with the smallest P among the other analyses with loci (FALSE). `:'The lead with the smallest P among the analyses with loci. ')+'“Main lead from” names the analysis; “Main lead P” is its P there.'],
+ ['Each analysis’s lead',`Every analysis is reported at its own lead in the locus: its locus lead when it has a genome-wide locus here (“Locus here” TRUE), otherwise its variant with the smallest P within the locus ± ${(D.lead_window/1000).toLocaleString()} kb. “Is main lead” TRUE when that is the main lead variant.`],
+ ['Risk allele',D.orient==='risk'?'For each lead, the allele with OR ≥ 1 in that analysis; its OR, CI, EAF and direction are for this allele.':'The effect allele of each file.'],
+ ['OR and 95% CI','OR = exp(β); 95% CI = exp(β − 1.96·SE)–exp(β + 1.96·SE), in one cell from each file as given (cohort statistics are those of the input files, before any genomic control the meta-analysis applied).'],
+ ['Direction','Sign of the effect of the risk allele in each cohort of a meta-analysis, in the order listed under Analyses (? = not in that cohort).'],
+ ['I² and Het P','Heterogeneity across the cohorts of the meta-analysis (Cochran’s Q); I² = max(0, (Q − df) / Q) × 100.'],
+  ['Locus in','The analyses that have a locus in this region.']].concat((D.published||[]).length?[['Published loci',`The loci of ${D.published.map(x=>x.label).join(' and ')}, matched by locus: an article lead counts for a locus here when it lies inside the locus or within ${(D.published[0].window/1000).toLocaleString()} kb of it (“… within ${(D.published[0].window/1000).toLocaleString()} kb” TRUE; the locus spans our significant SNPs)`+(D.published[0].ld?`, or when its r² with our main lead is ≥ ${D.published[0].r2} (“… r² ≥ ${D.published[0].r2}” TRUE; highest r² of the 1000 Genomes EUR, EAS and AMR panels, “r² panel”)`:'')+`. The band shows the matched article lead (inside the locus first, then nearest), how it matched, whether it is our main lead (“Same lead SNP as ours”), our best SNP within ${(D.published[0].window/1000).toLocaleString()} kb of it (rsID, position, P and OR in the analysis of our main lead), its distance to our locus and to our main lead (kb; negative = before it), and the P and OR the article reported (for the article’s effect allele). Other matched article leads are listed with their distance.`]]:[]);
+ if(D.has_status)d.splice(1,0,['Known / novel','Known: within the published-loci window of a reported locus; novel otherwise.']);
+ d.push(['In our data','The main lead P: genome-wide (P < 5×10⁻⁸), suggestive (P < 10⁻⁵) or not significant.']);
+ if(D.article_only)d.push(['Locus from',`“Our loci”: the loci of ${D.loci_sets.join(', ')}. “Article only”: a published locus with none of ours within ${D.article_only.window/1000} kb (or in LD); every analysis is then shown at its smallest P within ${D.article_only.window/1000} kb of the article lead, or, with no SNP there, at its SNP nearest the article lead within ${D.article_only.far/1000} kb (listed in “Nearest SNP used”).`]);
+ d.push(['Summary numbers','Click an underlined number in the Summary to see those loci in the Loci table; the filter shows above the table (✕ removes it).']);
+ return d.concat((D.notes||[]).map((n,i)=>['Note '+(i+1),n]))}
+const SER=['var(--s1)','var(--s2)','var(--s3)'],DASH=['', '6 4','2 3'];
+const nvRules=N=>[`Distance: no article lead within … kb`].concat(N.ld?[`r²: no article lead with r² ≥ ${N.r2_min}`,`Both rules (distance and r² ≥ ${N.r2_min})`]:[]);
+function noveltyPanel(N){const kb=(N.window/1000).toLocaleString(),S=N.series,any=S[S.length-1];
+ let h=`<div class="panel"><h2>Novel loci against the published loci</h2><div class="kpis" style="margin-bottom:10px">`+
+  [[N.n_novel,'novel loci (known catalogue, 500 kb)'],[any.at_window,`still novel: no article lead ≤ ${kb} kb`]].concat(N.ld?[[any.at_r2,`still novel: no article lead r² ≥ ${N.r2_min}`],[any.at_either,`still novel by both rules`]]:[])
+  .map(x=>`<div class="kpi"><b>${nf(x[0])}</b><span>${x[1]}</span></div>`).join('')+'</div>';
+ h+=`<table class="s"><thead><tr><th>Against</th><th class="r">Still novel, ≤ ${kb} kb</th>`+(N.ld?`<th class="r">Still novel, r² ≥ ${N.r2_min}</th><th class="r">Still novel, both rules</th>`:'')+
+  `<th>Novel loci with an article lead ≤ ${kb} kb</th></tr></thead><tbody>`+
+  S.map(x=>{const nv=[['status','eq','novel']].concat(OUR()),w=(x.ids||[]).map(i=>['pub:'+i,'eq',false]),l=(x.ids||[]).map(i=>['publd:'+i,'eq',false]);
+   return `<tr><td><b>${esc(x.label)}</b></td><td class="r">${fxa(x.at_window,nv.concat(w),`Novel loci with no ${x.label} lead ≤ ${kb} kb`)} of ${N.n_novel}</td>`+
+   (N.ld?`<td class="r">${fxa(x.at_r2,nv.concat(l),`Novel loci with no ${x.label} lead r² ≥ ${N.r2_min}`)}</td><td class="r">${fxa(x.at_either,nv.concat(w,l),`Novel loci still novel against ${x.label} (both rules)`)}</td>`:'')+
+   `<td>${x.lost.length?fxa(x.lost.map(g=>`<i>${esc(g)}</i>`).join(', '),nv.concat([['','any',(x.ids||[]).map(i=>'pub:'+i)]]),`Novel loci with a ${x.label} lead ≤ ${kb} kb`):'–'}</td></tr>`}).join('')+'</tbody></table>';
+ h+=`<div class="bar" style="margin:14px 0 0"><span class="muted">Against:</span><span class="tabs" id="nvs">${S.map((x,i)=>`<button data-i="${i}"${i===S.length-1?' class="on"':''}>${esc(x.label)}</button>`).join('')}</span></div>
+  <div class="lgd">${nvRules(N).map((x,i)=>`<span><i style="border-color:${SER[i]};border-top-style:${['solid','dashed','dotted'][i]}"></i>${esc(x)}</span>`).join('')}</div>
+  <div class="chart" id="nvw" style="max-width:900px"></div>
+  <p class="muted" style="margin:6px 0 0">Novel = more than 500 kb from every locus of the known-loci catalogue. A novel locus stays novel when no lead of the article lies within the distance of the locus`+
+  (N.ld?`, or (r² rule) has an r² of at least ${N.r2_min} with it (highest r² of the 1000 Genomes EUR, EAS and AMR panels, for article leads within 500 kb; the same at every distance, so a flat line). Both rules: neither applies. The ring marks the summary: ${(N.window/1000)} kb and r² ≥ ${N.r2_min}. Other r² thresholds are in the Excel Summary sheet.`:'.')+'</p></div>';
+ return h}
+function lineChart(el,o){const W=520,H=250,m={l:44,r:96,t:10,b:40},iw=W-m.l-m.r,ih=H-m.t-m.b;
+ const X=o.x,x0=Math.min(...X),x1=Math.max(...X),sx=v=>m.l+(v-x0)/(x1-x0)*iw,sy=v=>m.t+ih-v/o.ymax*ih;
+ const yt=[];const st=o.ymax<=10?1:o.ymax<=25?5:10;for(let v=0;v<=o.ymax;v+=st)yt.push(v);
+ let g=yt.map(v=>`<line class="gl" x1="${m.l}" x2="${m.l+iw}" y1="${sy(v)}" y2="${sy(v)}"/><text x="${m.l-6}" y="${sy(v)+4}" text-anchor="end">${v}</text>`).join('');
+ g+=o.ticks.map(v=>`<text x="${sx(v)}" y="${m.t+ih+16}" text-anchor="middle">${o.fmt(v)}</text>`).join('');
+ g+=`<g class="ax"><line x1="${m.l}" x2="${m.l+iw}" y1="${m.t+ih}" y2="${m.t+ih}"/></g><text x="${m.l+iw/2}" y="${H-4}" text-anchor="middle">${o.xlab}</text>`+
+  `<text transform="translate(11,${m.t+ih/2}) rotate(-90)" text-anchor="middle">${o.ylab}</text>`;
+ if(o.ref!=null)g+=`<line class="ref" x1="${sx(o.ref)}" x2="${sx(o.ref)}" y1="${m.t}" y2="${m.t+ih}"/><text x="${sx(o.ref)+4}" y="${m.t+ih-6}">${o.refLab}</text>`;
+ // direct labels at the line ends, nudged apart
+ const ends=o.series.map((s,i)=>({i,y:sy(s.y[s.y.length-1]),lab:s.label})).sort((a,b)=>a.y-b.y);for(let k=1;k<ends.length;k++)if(ends[k].y-ends[k-1].y<13)ends[k].y=ends[k-1].y+13;
+ o.series.forEach((s,i)=>{g+=`<path d="${s.y.map((v,k)=>(k?'L':'M')+sx(X[k])+' '+sy(v)).join('')}" fill="none" stroke="${SER[i]}" stroke-width="2" stroke-dasharray="${DASH[i]}" stroke-linejoin="round"/>`+
+  s.y.map((v,k)=>`<circle cx="${sx(X[k])}" cy="${sy(v)}" r="4" fill="${SER[i]}" stroke="var(--card)" stroke-width="2"/>`).join('')});
+ if(o.mark){const mx=sx(o.mark.x),my=sy(o.mark.y);g+=`<circle cx="${mx}" cy="${my}" r="9" fill="none" stroke="var(--ink)" stroke-width="1.5"/>`+
+  `<text x="${mx+12}" y="${my+(o.mark.y<o.ymax*.25?-14:26)}" style="fill:var(--ink);font-weight:600">${esc(o.mark.label)}</text>`}
+ g+=ends.map(e=>`<text x="${m.l+iw+8}" y="${e.y+4}" style="fill:var(--ink)">${esc(e.lab)} ${o.series[e.i].y[o.series[e.i].y.length-1]}</text>`).join('');
+ g+=`<line class="xh" id="${el.id}x" y1="${m.t}" y2="${m.t+ih}" visibility="hidden"/><rect x="${m.l}" y="${m.t}" width="${iw}" height="${ih}" fill="transparent" id="${el.id}h"/>`;
+ el.innerHTML=`<h3>${o.title}</h3><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.title)}">${g}</svg><div class="tip" hidden></div>`;
+ const sv=el.querySelector('svg'),tip=el.querySelector('.tip'),xh=el.querySelector('#'+el.id+'x'),hit=el.querySelector('#'+el.id+'h');
+ hit.onmousemove=e=>{const r=sv.getBoundingClientRect(),px=(e.clientX-r.left)*W/r.width;let k=0;X.forEach((v,j)=>{if(Math.abs(sx(v)-px)<Math.abs(sx(X[k])-px))k=j});
+  xh.setAttribute('x1',sx(X[k]));xh.setAttribute('x2',sx(X[k]));xh.setAttribute('visibility','visible');
+  tip.innerHTML=`<b>${o.tipX(X[k])}</b>`+o.series.map((s,i)=>`<div><span class="sw" style="background:${SER[i]}"></span>${esc(s.label)}: <b>${s.y[k]}</b> of ${o.ymax} still novel</div>`).join('');
+  tip.hidden=false;const L=sx(X[k])*r.width/W;tip.style.left=(L>r.width*.6?L-tip.offsetWidth-12:L+12)+'px';tip.style.top='28px'};
+ hit.onmouseleave=()=>{tip.hidden=true;xh.setAttribute('visibility','hidden')}}
+let NVS=null;
+function drawNovelty(){const N=D.novelty;if(!N||!$('nvw'))return;if(NVS==null)NVS=N.series.length-1;const x=N.series[NVS],R=nvRules(N);
+ $('nvs').querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.i===NVS));
+ $('nvs').onclick=e=>{const b=e.target.closest('button');if(b){NVS=+b.dataset.i;drawNovelty()}};
+ const k=N.windows.indexOf(N.window);
+ lineChart($('nvw'),{title:`Novel loci still novel against ${x.label}`,x:N.windows.map(w=>w/1000),ymax:N.n_novel,ticks:[100,250,500,750,1000],fmt:v=>v>=1000?'1 Mb':v+' kb',
+  xlab:'Distance between the article lead and our locus',ylab:'Novel loci still novel',ref:N.window/1000,refLab:`${N.window/1000} kb`,tipX:v=>`within ${v} kb`,
+  mark:N.ld&&k>=0?{x:N.window/1000,y:x.by_both[k],label:`${x.by_both[k]} still novel (≤ ${N.window/1000} kb, r² ≥ ${N.r2_min})`}:null,
+  series:[{label:'Distance',y:x.by_window}].concat(N.ld?[{label:`r² ≥ ${N.r2_min}`,y:N.windows.map(()=>x.at_r2)},{label:'Both rules',y:x.by_both}]:[])})}
+function renderSummary(){const S=$('tab-summary'),cases=Math.max(...metas.map(m=>m.cases||0));
+ const AO=D.article_only;
+ const k=[[fxa(D.n_loci,OUR(),'Our loci'),'loci']].concat(D.has_status?[[fxa(D.known,[['status','eq','known']].concat(OUR()),'Our known loci'),'known'],[fxa(D.novel,[['status','eq','novel']].concat(OUR()),'Our novel loci'),'novel']]:[])
+  .concat(D.main_label?[[fxa(D.n_higher,[['higher','eq',true]].concat(OUR()),'Main lead = '+D.main_lead.join('/')+' lead'),'main lead = '+D.main_lead.join('/')+' lead']]:[])
+  .concat(AO?[[fxa(AO.n,[['source','inc','Article only']],'Published loci not among ours'),'published loci not among ours']]:[]).concat([[metas.length,'meta-analyses'],[cohorts.length,'cohorts']]);
+ let h=(D.description?`<div class="panel"><p style="margin:0">${esc(D.description)}</p></div>`:'')+
+  `<div class="kpis">${k.map(x=>`<div class="kpi"><b>${typeof x[0]==='number'?nf(x[0]):x[0]}</b><span>${x[1]}</span></div>`).join('')}</div>`;
+ h+=`<div class="panel"><h2>Analyses</h2><table class="s"><thead><tr><th>Group</th><th>Analysis</th><th>Type</th><th class="r">Cases</th><th class="r">Controls</th>
+  <th class="r">Variants</th><th class="r">Loci</th><th class="r">λ</th><th class="r">λ<sub>1000</sub></th><th>Cohort order (direction)</th></tr></thead><tbody>`+
+  D.members.map(m=>`<tr><td><span class="sw" style="background:#${gcol(m.group)}"></span>${esc(D.groups[m.group].label)}</td><td><b>${esc(m.label)}</b>${m.note?`<div class="muted">${esc(m.note)}</div>`:''}</td>
+   <td>${KIND[m.kind]}</td><td class="r">${nf(m.cases)}</td><td class="r">${nf(m.controls)}</td><td class="r">${nf(m.n_variants)}</td><td class="r">${m.loci==null?'':fxa(m.loci,[['locus_in','has',m.short||m.label]],'Locus in '+(m.short||m.label))}</td>
+   <td class="r">${m.lambda==null?'–':m.lambda.toFixed(3)}</td><td class="r">${m.lambda1000==null?'–':m.lambda1000.toFixed(3)}</td><td>${esc((m.direction_order||[]).join(', '))}</td></tr>`).join('')+'</tbody></table></div>';
+ const mx=Math.max(...D.combos.map(c=>c[1]));
+ h+=`<div class="cols2"><div class="panel"><h2>Where the loci are found</h2><table class="s"><thead><tr><th>Locus in</th><th class="r">Loci</th><th></th></tr></thead><tbody>`+
+  D.combos.map(c=>`<tr><td>${esc(c[0])}</td><td class="r">${fxa(c[1],[['locus_in','eq',c[0]]].concat(OUR()),'Locus in exactly: '+c[0])}</td><td style="width:45%"><span class="barc" style="width:${Math.max(2,100*c[1]/mx)}%"></span></td></tr>`).join('')+
+  '</tbody></table></div>';
+ h+=`<div class="panel"><h2>Cohorts at the leads</h2><p class="muted" style="margin:-4px 0 8px">Each cohort at the main leads, against the meta-analysis of its group (same SNP, same allele).</p>
+  <table class="s"><thead><tr><th>Cohort</th><th>Meta-analysis</th><th class="r">Leads with data</th><th class="r">Same direction</th><th class="r">Same direction, P &lt; 0.05</th><th class="r">P &lt; 5×10⁻⁸</th></tr></thead><tbody>`+
+  D.direction.map(d=>`<tr><td><b>${esc(d.member)}</b></td><td>${esc(d.meta)}</td><td class="r">${d.n}</td><td class="r">${d.same} (${d.same_pct??'–'}%)</td><td class="r">${d.nominal_same}</td><td class="r">${d.gws}</td></tr>`).join('')+
+  '</tbody></table></div></div>';
+ if((D.published||[]).length){const P0=D.published[0],kb=(P0.window/1000).toLocaleString(),ld=P0.ld,AO=D.article_only,st=D.has_status;
+  const SL=[['genome-wide','P < 5×10⁻⁸'],['suggestive','P < 10⁻⁵'],['not significant','P ≥ 10⁻⁵'],['no data','no SNP']].filter(x=>AO&&(x[0]!=='no data'||AO.by['no data']));
+  const td=(v,c,l,g)=>`<td class="r${g?' gs':''}">${c?fxa(v,c,l):nf(v)}</td>`,dash=n=>Array(n).fill('<td class="r">–</td>').join('');
+  const nOur=st?3:1;
+  const grp=[['Article loci',AO?4:3]].concat([[`Our loci with an article lead ≤ ${kb} kb of the locus`,nOur]]).concat(ld?[[`Our loci with an article lead r² ≥ ${P0.r2}`,nOur]]:[]).concat([['Same lead SNP',nOur]]).concat(AO?[['Article loci not among ours: our best P there',SL.length]]:[]);
+  const sub=['Loci','New in article','Matched to our loci'].concat(AO?['Not among ours']:[]).concat(st?['All','Known','Novel']:['All']).concat(ld?(st?['All','Known','Novel']:['All']):[]).concat(st?['All','Known','Novel']:['All'])
+   .concat(SL.map(x=>`${x[0]}<div class="muted">${x[1]}</div>`));
+  const starts=new Set();let c=1;grp.forEach(g=>{starts.add(c);c+=g[1]});
+  const our=(x,key,v,lab)=>{const b=[[key+x.id,'eq',true]].concat(OUR());return [[v.all,b,`Our loci with ${lab}`]].concat(st?[[v.known,b.concat([['status','eq','known']]),`Known loci with ${lab}`],[v.novel,b.concat([['status','eq','novel']]),`Novel loci with ${lab}`]]:[])};
+  const rowCells=x=>{const cells=[[x.n],[x.n_new],[x.mapped]].concat(AO?[[x.n_only,[['source','inc',x.short]],`${x.short} loci not among ours`]]:[])
+    .concat(our(x,'pub:',{all:x.loci,known:x.known,novel:x.novel},`a ${x.short} lead ≤ ${kb} kb of the locus`))
+    .concat(ld?our(x,'publd:',{all:x.loci_ld,known:x.known_ld,novel:x.novel_ld},`a ${x.short} lead r² ≥ ${P0.r2}`):[])
+    .concat(our(x,'pubs:',{all:x.loci_same,known:x.known_same,novel:x.novel_same},`the same lead SNP as ${x.short}`))
+    .concat(SL.map(s=>[x.only[s[0]],[['source','inc',x.short],['our_sig','eq',s[0]]],`${x.short} loci not among ours: ${s[0]} in our data`]));
+   return cells.map((q,i)=>td(q[0],q[1],q[2],starts.has(i+1))).join('')};
+  h+=`<div class="panel"><h2>Published loci</h2><p class="muted" style="margin:-4px 0 8px">Matched by locus: an article lead counts for one of our loci when it lies inside the locus or within ${kb} kb of it (our loci span our significant SNPs)${ld?`, or has r² ≥ ${P0.r2} with our main lead`:''}. “Same lead SNP”: the article lead is our main lead. For every matched article lead the Loci table shows our best SNP within ${kb} kb of it (P, OR). `+
+   (AO?`An article locus matched to none of ours gets its own row in the Loci table (“Locus from” = Article only; leads of the two articles within ${AO.window/1000} kb of each other share a row), with our smallest P within ${AO.window/1000} kb of the article lead (${esc(D.main_lead.join('/')||'the analyses')}${AO.nearest?`; with no SNP there, the SNP nearest the article lead within ${AO.far/1000} kb`:''}); “In our data” classes that P. Matched + not among ours = the article’s loci. `:'')+
+   `Click a number to see those loci.</p><div style="overflow-x:auto"><table class="s pubt"><thead><tr><th rowspan="2">Article</th>${grp.map(g=>`<th colspan="${g[1]}" class="grp gs">${esc(g[0])}</th>`).join('')}</tr>
+   <tr>${sub.map((x,i)=>`<th class="r${starts.has(i+1)?' gs':''}">${x}</th>`).join('')}</tr></thead><tbody>`+
+   D.published.map(x=>`<tr><td><b>${esc(x.label)}</b>${x.note?`<div class="muted">${esc(x.note)}</div>`:''}</td>${rowCells(x)}</tr>`).join('')+
+   (AO?`<tr><td><b>Any article</b></td>${dash(3)}${td(AO.n,[['source','inc','Article only']],'Published loci not among ours',true)}${dash(nOur*(ld?3:2)).replace('<td class="r">','<td class="r gs">')}`+
+    SL.map((s,i)=>td(AO.by[s[0]],[['source','inc','Article only'],['our_sig','eq',s[0]]],`Published loci not among ours: ${s[0]} in our data`,i===0)).join('')+'</tr>':'')+
+   '</tbody></table></div></div>'}
+ if(D.novelty)h+=noveltyPanel(D.novelty);
+ h+=`<div class="panel"><h2>How to read the Loci table</h2><dl>${defs().map(d=>`<dt>${esc(d[0])}</dt><dd>${esc(d[1])}</dd>`).join('')}</dl></div>`;
+ S.innerHTML=h;drawNovelty()}
+// ------------------------------------------------------------- loci table
+function bandLabel(b){const n=b.cases&&b.controls?` (${nf(b.cases)} / ${nf(b.controls)})`:'';
+ return b.label+n+(b.order&&b.order.length?` · order: ${b.order.join(' ')}`:'')}
+const C=D.columns,B=D.bands,HID=new Set();let SORT=null,ASC=true;
+const ci=k=>C.findIndex(c=>c.key===k);
+const IN=[...new Set(D.combos.map(c=>c[0]))];
+$('fin').innerHTML='<option value="">Found in any analysis</option>'+D.loci_sets.map(s=>`<option value="has:${esc(s)}">Locus in ${esc(s)}</option>`).join('')+
+ IN.map(s=>`<option value="eq:${esc(s)}">Only: ${esc(s)}</option>`).join('');
+$('gtog').innerHTML='Show: '+D.groups.map((g,i)=>`<label><input type="checkbox" data-g="${i}" checked> <span class="sw" style="background:#${gcol(i)}"></span>${esc(g.label)}</label>`).join('');
+$('gtog').onchange=e=>{const g=+e.target.dataset.g;e.target.checked?HID.delete(g):HID.add(g);renderLoci();commit(true)};
+['fst','fin','fnt'].forEach(i=>$(i).oninput=()=>{renderLoci();commit(true)});
+$('fxc').onclick=e=>{if(e.target.closest('button')){FX=null;renderLoci();commit(true)}};
+$('tab-summary').addEventListener('click',e=>{const a=e.target.closest('a.fx');if(!a)return;e.preventDefault();
+ FX=JSON.parse(a.dataset.fx);$('q').value='';$('fst').value='';$('fin').value='';$('fnt').value='';SORT=null;HID.clear();
+ document.querySelectorAll('#gtog input').forEach(x=>x.checked=true);showTab('loci');commit(true);scrollTo(0,0);$('tw').scrollTop=0});
+let TYPING=null;   // one history entry per burst of typing in the filter box
+$('q').oninput=()=>{renderLoci();commit(!TYPING);clearTimeout(TYPING);TYPING=setTimeout(()=>TYPING=null,1200)};
+function shownCols(){return C.map((c,i)=>i).filter(i=>C[i].band<0||!HID.has(B[C[i].band].group))}
+function shownRows(){const q=$('q').value.trim().toLowerCase().split(/\s+/).filter(Boolean),st=$('fst').value,fi=$('fin').value,nt=$('fnt').value;
+ const iG=ci('gene'),iS=ci('status'),iIn=ci('locus_in'),iC=ci('chr'),iA=ci('start'),iE=ci('end');
+ const fx=FX?FX.c.map(([k,op,v])=>[op==='any'?v.map(ci):ci(k),op,v]):[];
+ let R=D.rows.filter(r=>{if(st&&r[iS]!==st)return false;
+  for(const [i,op,v] of fx){const x=op==='any'?null:r[i];
+   if(op==='eq'&&x!==v)return false;if(op==='not'&&x===v)return false;if(op==='has'&&!String(x||'').split(', ').includes(v))return false;
+   if(op==='inc'&&!String(x||'').includes(v))return false;if(op==='any'&&!i.some(j=>r[j]===true))return false}
+  if(nt){const k=lkey(r),N=NS.notes[k]||[],H=NS.hl[k];if(nt==='hl'&&!H)return false;if(nt==='notes'&&!N.length)return false;
+   if(nt==='mine'){const me=PE&&PE.me;if(!me||!(N.some(x=>x.user===me)||(H&&H.user===me)))return false}}
+  if(fi){const v=r[iIn]||'',[m,s]=[fi.slice(0,fi.indexOf(':')),fi.slice(fi.indexOf(':')+1)];if(m==='eq'?v!==s:!v.split(', ').includes(s))return false}
+  if(!q.length)return true;
+  return q.every(w=>{const cm=w.match(/^chr([0-9xym]+)$/);if(cm)return String(r[iC]).toLowerCase()===cm[1];const m=w.replace(/^chr/,'').match(/^(\w+):(\d[\d,]*)$/);if(m)return String(r[iC])===m[1]&&+m[2].replace(/,/g,'')>=r[iA]-1&&+m[2].replace(/,/g,'')<=r[iE]+1;
+   return r.some(v=>v!=null&&String(v).toLowerCase().includes(w))})});
+ if(SORT!=null){const t=C[SORT].type,chr=x=>isNaN(+x)?({X:23,Y:24,MT:25}[x]||99):+x;
+  R=R.slice().sort((a,b)=>{let x=a[SORT],y=b[SORT];if(x==null&&y==null)return 0;if(x==null)return 1;if(y==null)return -1;
+   if(t==='chr'){x=chr(x);y=chr(y)}const c=typeof x==='number'&&typeof y==='number'?x-y:String(x).localeCompare(String(y),undefined,{numeric:true});return ASC?c:-c})}
+ return R}
+function cls(c,v){if(v==null||v==='')return c.type+' na';let k=c.type;if(c.type==='p'){k+=v<5e-8?' gw':v<1e-5?' su':v<0.05?' nm':''}return k}
+// a P value opens its analysis's Manhattan plot at the variant (the row's lead; for "Own lead P" the analysis's own lead)
+// a P value opens its analysis's Manhattan plot at that analysis's own lead; the main lead P opens the plot the main lead comes from
+const iChr=ci('chr'),iMpos=ci('mpos'),iFrom=ci('lead_from');
+function plotHref(c,r){let plot=null,pos=null;
+ if(c.band>=0){const b=B[c.band];if(!b.plot||!c.key.endsWith('|p'))return null;plot=b.plot;pos=r[ci(b.member+'|pos')]}
+ else if(c.key==='main_p'){const m=D.members.find(x=>x.short===r[iFrom]||x.label===r[iFrom]);if(!m||!m.plot)return null;plot=m.plot;pos=r[iMpos]}
+ if(!plot||pos==null)return null;return `../../datasets/${encodeURIComponent(plot)}/manhattan.html#${encodeURIComponent(r[iChr]+':'+pos)}`}
+function show(c,v,r){if(c.key==='our_sig'&&v)return `<span class="tag ${v==='genome-wide'?'gws':v==='suggestive'?'sug':'ns'}">${esc(v)}</span>`;if(c.type==='own'&&(v==null||v===''))return '<i class="nl" title="This analysis has no genome-wide locus here; its P, OR and CI are at the row’s lead variant">no locus here</i>';
+ if(v==null||v==='')return '–';switch(c.type){case 'p':{const h=r&&plotHref(c,r);
+  return h?`<a class="pl" href="${h}" title="Open the Manhattan plot at this variant">${fmtP(v)}</a>`:fmtP(v)}
+  case 'bool':return v?'<span class="yes">TRUE</span>':'<span class="no">FALSE</span>';case 'or':return v.toFixed(2);case 'pos':return v.toLocaleString();
+ case 'num1':return (+v).toFixed(1);case 'num2':return (+v).toFixed(2);case 'num3':return (+v).toFixed(3);
+ case 'status':return `<span class="tag ${esc(v)}">${esc(v)}</span>`;default:return esc(v)}}
+function renderLoci(){const S=shownCols(),R=shownRows();
+ $('cnt').textContent=`${R.length} of ${D.rows.length} loci`;
+ $('fxc').innerHTML=FX?`<span class="chip">${esc(FX.l)}<button title="Remove this filter">✕</button></span>`:'';
+ // header rows: group, analysis, column
+ let g1='',g2='',g3='';const spans=[];S.forEach(i=>{const b=C[i].band,g=b<0?-1:B[b].group,l=spans[spans.length-1];if(l&&l.g===g)l.n++;else spans.push({g,n:1})});
+ spans.forEach(s=>{g1+=`<th colspan="${s.n}" style="background:#${gcol(s.g)}" class="${s.g<0?'':'bl'}">${s.g<0?'Locus':esc(D.groups[s.g].label)}</th>`});
+ const bs=[];S.forEach(i=>{const b=C[i].band,l=bs[bs.length-1];if(l&&l.b===b)l.n++;else bs.push({b,n:1})});
+ bs.forEach(s=>{const g=s.b<0?-1:B[s.b].group;g2+=`<th colspan="${s.n}" style="background:#${sh2(s.b)};color:#1c2430" class="${s.b<0?'':'bl'}">${s.b<0?'':esc(bandLabel(B[s.b]))}</th>`});
+ let prev=null;S.forEach((i,n)=>{const c=C[i],first=c.band!==prev;prev=c.band;
+  g3+=`<th data-i="${i}" class="${n===0?'st0':n===1?'st1':''}${first&&c.band>=0?' bl':''}${SORT===i?' sort'+(ASC?' up':''):''}" style="background:#${sh3(c.band)}" title="${esc(c.label)}"><span class="vl">${esc(c.label)}</span></th>`});
+ // the first two header cells of rows 1-2 sit under the sticky columns: keep them sticky too
+ let body='';for(const r of R){prev=null;const k=lkey(r),H=NS.hl[k],N=(NS.notes[k]||[]).length;
+  body+=`<tr data-k="${esc(k)}"${H?` data-h style="--hlc:${HLC[H.color].c};--hlbg:${HLC[H.color].bg}"`:''}>`+S.map((i,n)=>{const c=C[i],first=c.band!==prev;prev=c.band;
+  const nb=n===1&&PE&&PE.users.length?`<button class="nb ${N?'has':'none'}" data-k="${esc(k)}" title="Notes and highlight">${N?'✎ '+N:'✎'}</button>`:'';
+  return `<td class="${cls(c,r[i])}${n===0?' st0':n===1?' st1':''}${first&&c.band>=0?' bl':''}">${show(c,r[i],r)}${nb}</td>`}).join('')+'</tr>'}
+ $('tw').innerHTML=R.length||1?`<table class="L"><thead><tr>${g1}</tr><tr>${g2}</tr><tr>${g3}</tr></thead><tbody>${body||`<tr><td colspan="${S.length}" class="empty">No locus matches.</td></tr>`}</tbody></table>`:'';
+ $('okey').textContent=`Each analysis is shown at its own lead SNP; its OR, CI, EAF and direction are for ${D.orient==='risk'?'the risk allele of that lead':'the file’s effect allele'}. Click a P to open the plot there.`}
+$('tw').onclick=e=>{if(e.target.closest('a.pl')){saveScroll();return}const nb=e.target.closest('.nb');if(nb){openDrawer(nb.dataset.k);return}const th=e.target.closest('thead tr:nth-child(3) th');if(!th)return;
+ const i=+th.dataset.i;if(SORT===i)ASC=!ASC;else{SORT=i;ASC=true}renderLoci();commit(true)};
+// ------------------------------------------------------------- history: every view (tab, filters, shown groups, sort) is a URL hash and a
+// history entry, so Back steps through the earlier views and returns from a plot to the table as it was (scroll included)
+function stateHash(){const p=new URLSearchParams(),q=$('q').value.trim();if(q)p.set('q',q);if($('fst').value)p.set('st',$('fst').value);if($('fnt').value)p.set('nt',$('fnt').value);
+ if($('fin').value)p.set('in',$('fin').value);if(FX)p.set('fx',JSON.stringify(FX));if(HID.size)p.set('hide',[...HID].sort().join('.'));if(SORT!=null){p.set('sort',C[SORT].key);p.set('dir',ASC?'up':'down')}
+ const s=p.toString();return '#'+TAB+(s?'?'+s:'')}
+function applyHash(h){const [t,qs]=String(h||'').replace(/^#/,'').split('?'),p=new URLSearchParams(qs||'');
+ $('q').value=p.get('q')||'';$('fst').value=p.get('st')||'';$('fnt').value=p.get('nt')||'';$('fin').value=p.get('in')||'';if($('fin').selectedIndex<0)$('fin').value='';
+ try{FX=p.get('fx')?JSON.parse(p.get('fx')):null}catch(e){FX=null}
+ HID.clear();(p.get('hide')||'').split('.').filter(x=>x!=='').forEach(x=>HID.add(+x));
+ document.querySelectorAll('#gtog input').forEach(x=>x.checked=!HID.has(+x.dataset.g));
+ const k=p.get('sort'),j=k?ci(k):-1;SORT=j>=0?j:null;ASC=p.get('dir')!=='down';showTab(t==='loci'?'loci':'summary')}
+function commit(push){const h=stateHash();if(h===location.hash)return;if(push)history.pushState({},'',h);else history.replaceState(history.state||{},'',h)}
+function saveScroll(){const w=$('tw'),s={x:w.scrollLeft,y:w.scrollTop,w:scrollY};history.replaceState({...(history.state||{}),scroll:s},'',location.hash);
+ try{sessionStorage.setItem('lt-scroll:'+location.pathname+location.hash,JSON.stringify(s))}catch(e){}}
+function restoreScroll(st){let s=st&&st.scroll;if(!s)try{s=JSON.parse(sessionStorage.getItem('lt-scroll:'+location.pathname+location.hash)||'null')}catch(e){}
+ if(!s)return;requestAnimationFrame(()=>{const w=$('tw');w.scrollLeft=s.x;w.scrollTop=s.y;scrollTo(0,s.w)})}
+addEventListener('popstate',e=>{applyHash(location.hash);restoreScroll(e.state)});
+addEventListener('pagehide',saveScroll);
+$('back').onclick=()=>{if(history.length>1)history.back();else location.href='../../index.html#tables'};
+// ------------------------------------------------------------- notes and highlights (shared/people.js; saved per user in shared/notes/)
+const PE=window.People,TID=D.id,iStart=ci('start'),iGene=ci('gene');
+const HLC={yellow:{c:'#e0b400',bg:'rgba(255,214,0,.28)'},green:{c:'#1a8a5a',bg:'rgba(30,170,100,.2)'},red:{c:'#d03b3b',bg:'rgba(220,60,60,.18)'},
+ blue:{c:'#2a78d6',bg:'rgba(42,120,214,.18)'},purple:{c:'#8a4fd0',bg:'rgba(140,80,210,.18)'}};
+let NS={notes:{},hl:{}},OPEN=null;
+function lkey(r){return r[iChr]+':'+(r[iMpos]!=null?r[iMpos]:r[iStart])}
+function rowOf(k){return D.rows.find(r=>lkey(r)===k)}
+function refreshNotes(){if(!PE)return;NS=PE.loci(TID);if(TAB==='loci')renderLoci();if(OPEN)renderDrawer()}
+function openDrawer(k){OPEN=k;$('dr').hidden=false;renderDrawer()}
+$('drx').onclick=()=>{OPEN=null;$('dr').hidden=true};
+addEventListener('keydown',e=>{if(e.key==='Escape'&&OPEN&&!e.target.closest('textarea')){OPEN=null;$('dr').hidden=true}});
+function renderDrawer(){const r=rowOf(OPEN);if(!r)return;const H=NS.hl[OPEN],N=NS.notes[OPEN]||[],me=PE.me,w=PE.canWrite;
+ $('drt').textContent=r[iGene];$('drs').textContent=`chr${OPEN} · main lead ${r[ci('lead')]||''}`;
+ $('drh').innerHTML=[''].concat(Object.keys(HLC)).map(c=>`<button data-c="${c}" class="${(H?H.color:'')===c?'on':''}" title="${c||'none'}" style="background:${c?HLC[c].c:'var(--card)'}"${w?'':' disabled'}>${c?'':'∅'}</button>`).join('');
+ $('drhw').innerHTML=H?`${PE.avatar(H.user,16)} ${esc(PE.user(H.user).name)} · ${esc(PE.when(H.time))}`:'';
+ $('drn').innerHTML=N.length?N.map(n=>`<div class="nt">${PE.avatar(n.user,30)}<div style="min-width:0"><div><b>${esc(PE.user(n.user).name)}</b> <span class="meta">${esc(PE.when(n.time))}</span>
+   ${w&&n.user===me?`<button class="del" data-id="${esc(n.id)}">delete</button>`:''}</div><div class="tx">${esc(n.text)}</div></div></div>`).join(''):'<div class="muted" style="padding:8px 0">No notes yet.</div>';
+ $('drf').innerHTML=w?(me?`<textarea id="drta" placeholder="Note on ${esc(r[iGene])} as ${esc(PE.user(me).name)}…"></textarea><div style="display:flex;gap:8px;margin-top:8px;align-items:center">
+   <button class="pri" id="drad">Add note</button><span class="muted" id="drmsg"></span></div>`:'<button class="pri" id="drwho">Choose who you are to add notes</button>')
+  :PE.fsa?'<button class="pri" id="drena">Enable saving</button><div class="ro" style="margin-top:6px">Asked once: choose the folder of this site and allow editing. Notes are saved in it (shared/notes), one file per person.</div>'
+  :'<div class="ro">This browser can only show notes. Open the page in Chrome or Edge to add notes and highlights.</div>'}
+async function act(ev,msg){try{await PE.add({table:TID,locus:OPEN,gene:rowOf(OPEN)[iGene],...ev})}catch(e){if($('drmsg'))$('drmsg').textContent=e.message;else alert(e.message)}}
+$('dr').onclick=e=>{const sw=e.target.closest('.sw2 button');if(sw&&!sw.disabled){act({kind:'highlight',color:sw.dataset.c});return}
+ const d=e.target.closest('.del');if(d&&confirm('Delete this note?')){act({kind:'delete',ref:d.dataset.id});return}
+ if(e.target.id==='drad'){const t=$('drta').value.trim();if(t)act({kind:'note',text:t});return}
+ if(e.target.id==='drena'){PE.enable().catch(x=>alert(x.message));return}
+ if(e.target.id==='drwho'){$('people').firstChild&&$('people').firstChild.click()}};
+// ------------------------------------------------------------- downloads
+function fname(ext){return (D.id||'loci_table')+'_'+D.date+'.'+ext}
+function save(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();
+ setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}
+function flatHead(i){const c=C[i];return c.band<0?c.label:B[c.band].label+' '+c.label}
+$('tsv').onclick=()=>{const S=shownCols(),R=shownRows();
+ const t=[S.map(flatHead).join('\t')].concat(R.map(r=>S.map(i=>r[i]==null?'':r[i]).join('\t'))).join('\n');save(new Blob([t],{type:'text/tab-separated-values'}),fname('tsv'))};
+const NUM={p:'0.00E+00',or:'0.00',pos:'#,##0',num1:'0.0',num2:'0.00',num3:'0.000',int:'0',chr:'0'};
+const WID={p:10,or:7,pos:12,num1:8,num2:8,num3:7,int:7,chr:5,dir:12,allele:8,status:10,gene:14,text:16,own:16,bool:7,ci:12};
+async function excel(){const ov=$('ov'),S=shownCols(),R=shownRows();ov.hidden=false;
+ const P=(f,t)=>{$('ovf').style.width=(100*f).toFixed(0)+'%';$('ovp').textContent=(100*f).toFixed(0)+'%';if(t)$('ovt').textContent=t};
+ try{P(0,'Preparing the sheets');await new Promise(r=>setTimeout(r,30));
+  const wb=XL.workbook(),st=o=>wb.style(o),line='C9CFD8',bline={b:line};
+  // ---------- Summary sheet
+  const T=st({b:1,sz:15}),SUB=st({i:1,color:'56606E'}),H2=st({b:1,sz:12,color:'1C2430'}),TH=st({b:1,fill:'E9EDF2',border:bline,wrap:1,v:'center'}),
+   TD=st({border:bline,v:'top'}),TDW=st({border:bline,wrap:1,v:'top'}),TN=st({border:bline,num:'#,##0',v:'top'}),TP=st({border:bline,num:'0.0',v:'top'}),TL=st({border:bline,num:'0.000',v:'top'}),
+   KL=st({color:'56606E'}),KV=st({b:1,sz:13,num:'#,##0',h:'left'}),DT=st({b:1,v:'top',border:bline}),DD=st({wrap:1,v:'top',border:bline});
+  const s=[],mg=[],hts={};const add=r=>{s.push(r);return s.length-1};
+  add([{v:D.title,s:T}]);hts[0]=22;
+  if(D.description){const r=add([{v:D.description,s:st({wrap:1,v:'top'})}]);mg.push(`A${r+1}:I${r+1}`);hts[r]=Math.min(120,15*Math.ceil(D.description.length/150)+4)}
+  const filt=R.length<D.rows.length||S.length<C.length;
+  add([{v:`Built ${D.date} with manhatty. Loci sheet: ${R.length} of ${D.rows.length} loci`+(filt?' (filtered in the page)':'')+`; ${D.members.length} analyses in ${D.groups.length} groups.`,s:SUB}]);
+  add([]);
+  const kp=[['Loci',D.n_loci]].concat(D.has_status?[['Known',D.known],['Novel',D.novel]]:[]).concat([['Meta-analyses',metas.length],['Cohorts',cohorts.length]]);
+  add(kp.map(k=>({v:k[0],s:KL})));add(kp.map(k=>({v:k[1],s:KV})));add([]);
+  add([{v:'Analyses',s:H2}]);
+  add(['Group','Analysis','Type','Cases','Controls','Variants','Loci','λ','λ1000','Cohort order (direction)'].map(v=>({v,s:TH})));
+  D.members.forEach(m=>add([{v:D.groups[m.group].label,s:st({border:bline,v:'top',b:1,color:gcol(m.group)})},{v:m.label,s:st({border:bline,v:'top',b:1})},{v:KIND[m.kind],s:TD},
+   {v:m.cases,s:TN},{v:m.controls,s:TN},{v:m.n_variants,s:TN},{v:m.loci,s:TN},{v:m.lambda,s:TL},{v:m.lambda1000,s:TL},{v:(m.direction_order||[]).join(', '),s:TDW}]));
+  add([]);add([{v:'Where the loci are found',s:H2}]);
+  add([{v:'Locus in',s:TH},{v:'Loci',s:TH}]);D.combos.forEach(c=>add([{v:c[0],s:TD},{v:c[1],s:TN}]));
+  add([]);add([{v:'Cohorts at the main leads (against the meta-analysis of their group; same SNP, same allele)',s:H2}]);
+  add(['Cohort','Meta-analysis','Leads with data','Same direction','Same direction (%)','Same direction, P < 0.05','P < 5e-8'].map(v=>({v,s:TH})));
+  D.direction.forEach(d=>add([{v:d.member,s:st({border:bline,b:1})},{v:d.meta,s:TD},{v:d.n,s:TN},{v:d.same,s:TN},{v:d.same_pct,s:TP},{v:d.nominal_same,s:TN},{v:d.gws,s:TN}]));
+  if((D.published||[]).length){const P0=D.published[0],kb=P0.window/1000,AO=D.article_only,LL=['genome-wide','suggestive','not significant','no data'];
+   add([]);add([{v:`Published loci (by locus: article lead inside our locus or within ${kb} kb of it`+(P0.ld?`, or r² ≥ ${P0.r2} with our main lead`:'')+(AO?`; not among ours: our smallest P within ${AO.window/1000} kb of the article lead`:'')+')',s:H2}]);
+   add(['Article','Loci','New in article','Matched to our loci'].concat(AO?['Not among ours']:[]).concat([`Our loci ≤ ${kb} kb of the locus`,'… known','… novel']).concat(P0.ld?[`Our loci r² ≥ ${P0.r2}`,'… known','… novel']:[]).concat(['Same lead SNP','… known','… novel'])
+    .concat(AO?['Not among ours: genome-wide (P < 5e-8)','… suggestive (P < 1e-5)','… not significant','… no data']:[]).map(v=>({v,s:TH})));
+   D.published.forEach(x=>add([{v:x.label,s:st({border:bline,b:1})},{v:x.n,s:TN},{v:x.n_new,s:TN},{v:x.mapped,s:TN}].concat(AO?[{v:x.n_only,s:TN}]:[]).concat([{v:x.loci,s:TN},{v:x.known,s:TN},{v:x.novel,s:TN}])
+    .concat(P0.ld?[{v:x.loci_ld,s:TN},{v:x.known_ld,s:TN},{v:x.novel_ld,s:TN}]:[]).concat([{v:x.loci_same,s:TN},{v:x.known_same,s:TN},{v:x.novel_same,s:TN}]).concat(AO?LL.map(l=>({v:x.only[l],s:TN})):[])));
+   if(AO)add([{v:'Any article',s:st({border:bline,b:1})},{v:null,s:TN},{v:null,s:TN},{v:null,s:TN},{v:AO.n,s:TN},{v:null,s:TN},{v:null,s:TN},{v:null,s:TN}]
+    .concat(P0.ld?[{v:null,s:TN},{v:null,s:TN},{v:null,s:TN}]:[]).concat([{v:null,s:TN},{v:null,s:TN},{v:null,s:TN}]).concat(LL.map(l=>({v:AO.by[l],s:TN}))))}
+  if(D.novelty){const N=D.novelty,kb=N.window/1000;
+   add([]);add([{v:`Novel loci against the published loci (${N.n_novel} novel loci; still novel = no article lead near the main lead)`,s:H2}]);
+   add(['Against',`Still novel, ≤ ${kb} kb`].concat(N.ld?[`Still novel, r² ≥ ${N.r2_min}`,'Still novel, both rules']:[]).concat([`Novel loci with an article lead ≤ ${kb} kb`]).map(v=>({v,s:TH})));
+   N.series.forEach(x=>add([{v:x.label,s:st({border:bline,b:1})},{v:x.at_window,s:TN}].concat(N.ld?[{v:x.at_r2,s:TN},{v:x.at_either,s:TN}]:[]).concat([{v:x.lost.join(', '),s:TDW}])));
+   add([]);add([{v:'Still novel by distance (lead to lead)',s:H2}]);
+   add(['Window (kb)'].concat(N.series.map(x=>x.label+', distance')).concat(N.ld?N.series.map(x=>`${x.label}, both rules (r² ≥ ${N.r2_min})`):[]).map(v=>({v,s:TH})));
+   N.windows.forEach((w,k)=>add([{v:w/1000,s:TN}].concat(N.series.map(x=>({v:x.by_window[k],s:TN}))).concat(N.ld?N.series.map(x=>({v:x.by_both[k],s:TN})):[])));
+   if(N.ld){add([]);add([{v:'Still novel by LD with the main lead (r² threshold)',s:H2}]);
+    add(['r² ≥'].concat(N.series.map(x=>x.label)).map(v=>({v,s:TH})));N.r2.forEach((t,k)=>add([{v:t,s:TL}].concat(N.series.map(x=>({v:x.by_r2[k],s:TN})))))}}
+  add([]);add([{v:'How to read the Loci sheet',s:H2}]);
+  defs().forEach(d=>{const r=add([{v:d[0],s:DT},{v:d[1],s:DD}]);mg.push(`B${r+1}:I${r+1}`);hts[r]=Math.max(15,15*Math.ceil(d[1].length/120))});
+  [['P cell colours','Red: P < 5e-8; orange: P < 1e-5; blue: P < 0.05.']].forEach(d=>{const r=add([{v:d[0],s:DT},{v:d[1],s:DD}]);mg.push(`B${r+1}:I${r+1}`)});
+  wb.sheet('Summary',{cols:[26,26,16,11,11,13,8,40,30],rows:s,merges:mg,heights:hts,grid:false,tab:LOCUS});
+  // ---------- Loci sheet: band rows (group, analysis), column row, data
+  const rows=[[],[],[]],merges=[],cols=[];
+  const spanOf=(key)=>{const o=[];S.forEach((i,n)=>{const k=key(i),l=o[o.length-1];if(l&&l.k===k)l.e=n;else o.push({k,s:n,e:n})});return o};
+  spanOf(i=>C[i].band<0?-1:B[C[i].band].group).forEach(sp=>{const g=sp.k;
+   for(let n=sp.s;n<=sp.e;n++)rows[0][n]={v:n===sp.s?(g<0?'Locus':D.groups[g].label):null,s:st({b:1,color:'FFFFFF',fill:gcol(g),h:'center',v:'center',border:{l:n===sp.s?'FFFFFF':null}})};
+   if(sp.e>sp.s)merges.push(`${XL.colName(sp.s)}1:${XL.colName(sp.e)}1`)});
+  spanOf(i=>C[i].band).forEach(sp=>{const b=sp.k,g=b<0?-1:B[b].group;
+   for(let n=sp.s;n<=sp.e;n++)rows[1][n]={v:n===sp.s&&b>=0?bandLabel(B[b]):null,s:st({b:1,fill:sh2(b),h:'center',v:'center',border:{l:n===sp.s?'FFFFFF':null}})};
+   if(sp.e>sp.s)merges.push(`${XL.colName(sp.s)}2:${XL.colName(sp.e)}2`)});
+  let prev=null;const first=S.map(i=>{const f=C[i].band!==prev&&C[i].band>=0;prev=C[i].band;return f});
+  S.forEach((i,n)=>{const c=C[i],g=c.band<0?-1:B[c.band].group;rows[2][n]={v:c.label,s:st({b:1,color:'000000',fill:sh3(c.band),wrap:1,rot:90,v:'bottom',h:'center',
+   border:{b:'8A93A0',l:first[n]?'8A93A0':null}})};cols.push(WID[c.type]||12)});
+  const SC={};const sty=(c,v,n)=>{let k=c.type,extra={};
+   if(c.type==='p'&&v!=null){if(v<5e-8)extra={fill:'FBDADA',b:1};else if(v<1e-5)extra={fill:'FDEBD3'};else if(v<0.05)extra={fill:'E6EFFA'}}
+   if(c.type==='status'&&v)extra={color:v==='novel'?'B35409':'1F5FAE',b:1};
+   if(c.type==='ci')extra={h:'right'};if(c.key==='gene')extra={b:1,i:1};if(c.type==='bool')extra={h:'center',color:v?'1A8A5A':'8A93A0',b:v?1:0};if(c.type==='nl')extra={i:1,color:'8A93A0'};
+   const key=k+JSON.stringify(extra)+first[n];
+   return SC[key]??(SC[key]=st({num:NUM[c.type],font:c.type==='dir'||c.type==='allele'?'Consolas':undefined,h:c.type==='allele'?'center':undefined,
+    border:{b:'E3E7EC',l:first[n]?'8A93A0':null},...extra}))};
+  R.forEach(r=>rows.push(S.map((i,n)=>{const c=C[i];let v=r[i];if(c.type==='own'&&(v==null||v===''))return {v:'no locus here',s:sty({...c,type:'nl'},v,n)};if(c.type==='chr'&&v!=null&&/^\d+$/.test(String(v)))v=+v;return {v,s:sty(c,v,n)}})));
+  let ncol=S.length;
+  if(PE&&PE.users.length){const n0=S.length,hs=st({b:1,color:'FFFFFF',fill:'6B7280',h:'center',v:'center',border:{l:'FFFFFF'}}),hs2=st({b:1,fill:'E5E7EB',wrap:1,v:'center',border:{b:'8A93A0',l:'8A93A0'}}),
+    td=st({wrap:1,v:'top',border:{b:'E3E7EC',l:'8A93A0'}}),HX={yellow:'FFF1A8',green:'C9F2D4',red:'FFD6D6',blue:'CFE5FF',purple:'E8D8FB'};
+   ['Notes',null,null].forEach((v,j)=>{rows[0][n0+j]={v,s:hs};rows[1][n0+j]={v:null,s:st({fill:'E5E7EB'})}});merges.push(`${XL.colName(n0)}1:${XL.colName(n0+2)}1`);
+   ['Highlight','Highlighted by','Notes (author, date: text)'].forEach((v,j)=>rows[2][n0+j]={v,s:hs2});
+   R.forEach((r,j)=>{const k=lkey(r),H=NS.hl[k],N=NS.notes[k]||[],row=rows[3+j];
+    row[n0]={v:H?H.color:null,s:H?st({fill:HX[H.color],b:1,border:{b:'E3E7EC',l:'8A93A0'}}):td};row[n0+1]={v:H?PE.user(H.user).name:null,s:td};
+    row[n0+2]={v:N.map(x=>`${PE.user(x.user).name} (${x.time.slice(0,10)}): ${x.text}`).join('\n')||null,s:td}});
+   cols.push(11,16,60);ncol+=3}
+  wb.sheet('Loci',{cols,rows,merges,freeze:[2,3],filter:`A3:${XL.colName(ncol-1)}${R.length+3}`,heights:{0:20,1:20,2:120},tab:PAL[0],landscape:1});
+  const blob=await wb.blob(P);save(blob,fname('xlsx'));P(1,'Saved '+fname('xlsx'));await new Promise(r=>setTimeout(r,700))}
+ catch(err){alert('Excel export failed: '+err.message);console.error(err)}
+ finally{ov.hidden=true}}
+$('xlsx').onclick=excel;
+// ------------------------------------------------------------- theme, start
+$('theme').onclick=()=>{const r=document.documentElement,dark=r.dataset.theme?r.dataset.theme==='dark':matchMedia('(prefers-color-scheme: dark)').matches;
+ r.dataset.theme=dark?'light':'dark';try{localStorage.setItem('mh-theme',r.dataset.theme)}catch(e){}};
+try{const t=localStorage.getItem('mh-theme');document.documentElement.dataset.theme=t||'light'}catch(e){}
+if(PE)PE.init('../../',{chip:'people'}).then(()=>{PE.on(refreshNotes);refreshNotes()});
+renderSummary();applyHash(location.hash||'#summary');if(!location.hash)history.replaceState({},'','#summary');restoreScroll(history.state);
+</script>
+</body>
+</html>

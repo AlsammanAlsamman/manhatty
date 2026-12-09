@@ -69,9 +69,10 @@ tr:hover td{background:var(--sel);cursor:pointer}
 .sug div{padding:4px 9px;border-radius:6px;cursor:pointer;white-space:nowrap;font-size:13px;display:flex;justify-content:space-between;gap:14px}
 .sug div.on,.sug div:hover{background:var(--sel)}.sug small{color:var(--muted);font-size:11.5px}.sug .hd{cursor:default;color:var(--muted);font-size:11.5px}
 </style>
+<!--theme-early--><script>try{document.documentElement.dataset.theme=localStorage.getItem('mh-theme')||'light'}catch(e){document.documentElement.dataset.theme='light'}</script>
 </head>
 <body>
-<header><a href="../../index.html" class="back">← All plots</a><h1 id="ttl">Interactive Manhattan plot</h1><span class="muted" id="upd"></span></header>
+<header><a href="../../index.html" class="back">⌂ All plots</a><a href="javascript:history.back()" class="back" id="hback" title="Back to the page you came from" hidden>← Back</a><h1 id="ttl">Interactive Manhattan plot</h1><span class="muted" id="upd"></span></header>
 <div class="bar">
  <label id="dsl">Dataset <select id="ds"></select></label>
  <div class="stats" id="stats"></div>
@@ -84,7 +85,7 @@ tr:hover td{background:var(--sel);cursor:pointer}
   <span><i class="sw" style="background:var(--novel);transform:rotate(45deg) scale(.8)"></i>novel locus (◆)</span>
   <span><i class="sw" style="background:var(--gws);height:2px"></i><span id="gwsl">P = 5×10⁻⁸</span></span>
   <span><i class="sw" style="border-top:2px dashed var(--sug);height:0"></i>P = 10⁻⁵</span>
-  <button id="theme" title="Switch light / dark">◐</button></div>
+  <button id="theme" title="Switch light / dark">◐ Theme</button></div>
 </div>
 <div class="wrap"><canvas id="main"></canvas><canvas id="ideo"></canvas><canvas id="gt"></canvas><canvas id="tk"></canvas><canvas id="ov"></canvas><canvas id="hov"></canvas></div>
 <div class="hint">Scroll to zoom · drag to move · Shift + drag to select a region · double-click for the whole genome · click a chromosome name, a locus band or a lead
@@ -415,9 +416,10 @@ if(D.datasets.length<2)$('dsl').style.display='none';
 if(D.gws)$('gwsl').textContent='P = '+D.gws.toExponential(0);
 $('theme').onclick=()=>{const r=document.documentElement,dark=r.dataset.theme?r.dataset.theme==='dark':matchMedia('(prefers-color-scheme: dark)').matches;
  r.dataset.theme=dark?'light':'dark';try{localStorage.setItem('mh-theme',r.dataset.theme)}catch(e){}draw()};
-try{const t=localStorage.getItem('mh-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}
+try{const t=localStorage.getItem('mh-theme');document.documentElement.dataset.theme=t||'light'}catch(e){}
 addEventListener('resize',()=>{size();draw()});
 size();useDs(D.datasets[0].key);
+if(history.length>1)$('hback').hidden=false;
 if(location.hash.length>1){$('q').value=decodeURIComponent(location.hash.slice(1));search()}
 }
 </script>
